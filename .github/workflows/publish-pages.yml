@@ -27,10 +27,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@v7.1.0
         with:
           node-version: 26.13.0
           package-manager-cache: false
@@ -51,7 +51,7 @@ jobs:
           gh release download v0.0.8 --repo "$GITHUB_REPOSITORY" --pattern rasterraid-visual-model-v1.rrvision --dir .tmp/rasterraid-model-release
           gh release download v0.0.11 --repo "$GITHUB_REPOSITORY" --pattern rasterraid-audio-text-v1.rraudio --dir .tmp/rasterraid-model-release
           node scripts/stage-pages.mjs
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: .tmp/rasterraid-pages/site
 
@@ -68,7 +68,7 @@ jobs:
     steps:
       - name: Deploy checked site
         id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        uses: actions/deploy-pages@v5.0.1
 
   verify:
     needs: deploy
@@ -77,10 +77,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@v7.1.0
         with:
           node-version: 26.13.0
           package-manager-cache: false
