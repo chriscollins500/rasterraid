@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "url": "https://chriscollins500.github.io/rasterraid/",
+  "release": {
+    "app": "rasterraid",
+    "version": "0.0.12",
+    "checkedOn": "2026-11-26",
+    "sourceCommit": "251404d0490fc1708fffa49951443b1210fd590f",
+    "snapshotSha256": "7148e11c143a9f9e09dc5a50f323abaa6f1202a8b5c491411e0159d7a0472fdb",
+    "assets": 138
+  },
+  "files": {
+    "404.html": {
+      "bytes": 2184,
+      "sha256": "8b80f32c341d27dc697e43a2f17c12022ee9d8e11872fcea36476b1f205b7092"
+    },
+    "assets/coverage.js": {
+      "bytes": 1621,
+      "sha256": "309f8b98c969a26c08ea30c75471c02dfc6b72a29f30f786b7fd2e5bc3c2fc8a"
+    },
+    "assets/rasterraid-hero-1248.webp": {
+      "bytes": 139532,
+      "sha256": "460f47d46f626d6e7668f28f7ec1c32925ea626d7ea767130a448d76c6eb7db3"
+    },
+    "assets/rasterraid-hero-416.webp": {
+      "bytes": 20338,
+      "sha256": "65ebc740fe426eebc22af33d6cd0e963c955d17165c0b98691aa6643ca14d558"
+    },
+    "assets/rasterraid-hero-832.webp": {
+      "bytes": 74488,
+      "sha256": "1489bf12b2995ca0d09b2226483b5d890dae0103ff082df71ac1f4f6e6e1aba1"
+    },
+    "assets/rasterraid-hero.webp": {
+      "bytes": 219412,
+      "sha256": "d6088c659d6b78e6c50c06ec6a3e4215307add757c3fe46c26e10f546d293b17"
+    },
+    "assets/rasterraid-icon.png": {
+      "bytes": 469,
+      "sha256": "873e3286905c85cc8a8ccfc10b097f4984212b0ddeca1f9690b4edfe405f0b5a"
+    },
+    "assets/rasterraid-preview.png": {
+      "bytes": 171006,
+      "sha256": "f913245883227e8def215df8b1d297e184cf8782b4f069b38d5ddd7cdc102b90"
+    },
+    "assets/site.css": {
+      "bytes": 15377,
+      "sha256": "a3ad3fe4d50a2ac0f86de5311e3ce0d1f22631e7186051b08bc810ae0e415d2a"
+    },
+    "coverage/index.html": {
+      "bytes": 13174,
+      "sha256": "35e099a657c6b165d998c124213557ba79c5416783ffd1db0bf8cede5075b913"
+    },
+    "deep-search/index.html": {
+      "bytes": 6055,
+      "sha256": "dd3d108b72cabb32e37ff47ab7588f3d36794ccfdbac529c082dc38cbf11ab51"
+    },
+    "development/index.html": {
+      "bytes": 4794,
+      "sha256": "653dc427fca54a78f4da3fdb227feb1586f748545e9a15d3b52ebe72190da866"
+    },
+    "guide/index.html": {
+      "bytes": 10140,
+      "sha256": "b69fac886a9cbdcea1bf8115845510e7fc5ff0f9b360993461c10552c72d30d7"
+    },
+    "index.html": {
+      "bytes": 6013,
+      "sha256": "1c8661f26a97f60f9e35d5659499c11de66a43f900cf604c56f977dd642f8194"
+    },
+    "privacy/index.html": {
+      "bytes": 5270,
+      "sha256": "3bd466ca35da87c3d2c36acc5a534d35bb6400ab8081c53f36d57c8bd14fabdb"
+    },
+    "releases/index.html": {
+      "bytes": 7623,
+      "sha256": "e3ca6daed8dd499edea17eed68acd8e7d670d305a18a01f939d5bdd028223145"
+    },
+    "sitemap.xml": {
+      "bytes": 796,
+      "sha256": "a4cff446f1db46b4d8cc6a3688a96c5ed7ab1bb135d099b2e015a4905bdb683d"
+    },
+    "support/index.html": {
+      "bytes": 4618,
+      "sha256": "030b276f2b182599a0929aae81e81c180863f193e819f4e55d141057cf6a0079"
+    },
+    "workspace/index.html": {
+      "bytes": 5481,
+      "sha256": "d2fa9a28bd31b310fd5a15dc2ad5217b1e29aeb39828ede009a8bf9e66a1334f"
+    }
+  },
+  "digest": "bb06cc7e55acba83817ed077b42602ac8ce6601702c8cb5aa389b2d8272a2814"
+}
