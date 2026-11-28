@@ -4,11 +4,22 @@
 
 Use pull requests with separate changes for the app, Pages, and release administration when their verification differs. Link the issue, describe the public example, and retain the test result. Route user questions to Discussions, reproducible work to Issues, and vulnerability reports to the private advisory form. Use the Wiki for task guidance and the Pages release page for the current Civitai status.
 
-The proposed [main ruleset](rasterraid-main-ruleset.json) requires squash pull requests, an up-to-date base, resolved review threads, both Node checks, dependency review, and the aggregate CodeQL result. It binds each check to the GitHub integration observed for the repository. The current single-maintainer workflow can use a pull request with all checks and an explicit review decision. It requires zero approving reviewers until a second maintainer is available. Keep the two Node versions and the GitHub check names aligned with the workflow.
+The [main ruleset](rasterraid-main-ruleset.json) requires squash pull requests, an up-to-date base, resolved review threads, both Node checks, dependency review, and the aggregate CodeQL result. It binds each check to the GitHub integration observed for the repository. The code scanning rule also waits for CodeQL analysis and blocks new high or critical security findings. The single-maintainer workflow requires zero approving reviewers. Keep the two Node versions and the GitHub check names aligned with the workflow. GitHub deletes eligible head branches after merge.
 
-Use an authorized admin session to recheck effective rules, effective check names, the source branch, and the affected actor before applying the JSON through the repository rulesets interface or `POST /repos/chriscollins500/rasterraid/rulesets`. The candidate targets `refs/heads/main` with no bypass actors. Verify enforcement on a disposable matching branch or repository with the same rules, first with a passing pull request and then with a missing required check and a direct push. Confirm the effective `main` rules after the approved rollout. [Repository rules API](https://docs.github.com/en/rest/repos/rules) · [GitHub rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
+Use an authorized admin session to recheck effective rules, check names, the source branch, and the affected actor before updating the live ruleset. The rule targets `refs/heads/main` with an empty bypass list. Verify the result with a passing pull request and inspect rule evaluations for a blocked merge. [Repository rules API](https://docs.github.com/en/rest/repos/rules) · [Code scanning merge protection](https://docs.github.com/en/code-security/concepts/code-scanning/merge-protection)
 
-The Pages workflow runs for the public RasterRaid repository and verifies the static documentation manifest and payload from the normal URL after deployment. The staging step checks the pinned model package sizes and hashes. The site check runs in a separate read-only job, with a short bounded wait for the CDN. Confirm that the `github-pages` environment only accepts intended refs. It currently has `main` and `gh-pages` policies. Establish whether the legacy ref still serves anything before changing the allowlist.
+The `github-pages` environment accepts deployments from `main` only. The staging step checks the pinned model package sizes and hashes. After deployment, a separate read-only job verifies the manifest and payload from the normal public URL, with a short bounded wait for the CDN.
+
+## Workflow dependencies
+
+When adding or updating a workflow action, generate and verify the shared lockfile with GitHub's `gh actions-lock` extension. Commit the workflow and generated `.github/workflows/actions.lock` together. Dependabot can update lockfile entries in its existing GitHub Actions version-update pull requests.
+
+```sh
+gh actions-lock
+gh actions-lock --verify
+```
+
+The repository Actions policy requires a lockfile for repository-authored workflows. Verify changes to Pages or release-attestation action dependencies with the corresponding approved manual workflow on `main`. [GitHub workflow lockfiles](https://docs.github.com/en/actions/how-tos/secure-your-work/lock-workflow-dependencies)
 
 ## Releases and provenance
 
