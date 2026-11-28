@@ -29,7 +29,11 @@ Enable GitHub release immutability before publishing a future release, after aut
 
 ## Triage and administration
 
-Keep roadmap work in an owner-linked GitHub Project when confirmed work has an owner and acceptance criteria. Use the native project filters to group RasterRaid Issues and pull requests. Use milestones for actual release scope and existing labels for triage. Use the repo topics, homepage, and README for discovery. Review public Insights for merged work and contributor activity. Verify administrator-only Insights and security settings from the authorized account.
+The [public roadmap](../ROADMAP.md) links to the owner-managed GitHub Project. Its Roadmap view groups issues by milestone, and its Work board shows status. Attach an issue to a milestone when its scope and acceptance checks are defined. Keep delivery dates on the milestone.
+
+The built-in auto-add workflow includes open issues from the RasterRaid repository. New items start in Todo. Link an implementation pull request to its issue to move the issue into In Progress. Closing an issue or merging a tracked pull request marks its item Done. Close issues from their own page or from a linked pull request that completes the work.
+
+Use the repo topics, homepage, and README for discovery. Review public Insights for merged work and contributor activity. Verify administrator-only Insights and security settings from the authorized account.
 
 Check effective secret scanning and push protection separately from the CodeQL and Dependabot results. Verify that alerts can be handled privately and that push protection covers supported secret types. Keep the existing private vulnerability reporting route under regular read-only checks.
 
