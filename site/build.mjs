@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pages, site } from './content.mjs';
+import { hero, pages, site } from './content.mjs';
+import { checkLaunchTargets, makeDeployment, routesWithLauncher } from './deployment.mjs';
 
 const dir = fileURLToPath(new URL('.', import.meta.url));
 const output = fileURLToPath(new URL('../docs/', import.meta.url));
@@ -13,7 +14,7 @@ const navigation = ['guide', 'coverage', 'deep-search', 'workspace', 'releases']
 const secondary = ['privacy', 'development', 'support'];
 const expected = new Map();
 const escaped = value => String(value).replace(/[&<>"']/gu, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-const files = ['site.css', 'coverage.js', 'rasterraid-preview.png', 'rasterraid-hero.webp', 'rasterraid-icon.png'];
+const files = ['site.css', 'coverage.js', 'rasterraid-preview.png', hero.original, ...hero.variants, 'rasterraid-icon.png'];
 for (const file of files) expected.set('assets/' + file, await readFile(join(dir, 'assets', file)));
 const assetVersion = file => createHash('sha256').update(expected.get('assets/' + file)).digest('hex').slice(0, 12);
 const styles = `assets/site.css?v=${assetVersion('site.css')}`;
@@ -84,12 +85,18 @@ const sitemap = pages.filter(page => page.slug !== '404.html').map(page =>
   `<url><loc>${site.canonical}${page.slug ? page.slug + '/' : ''}</loc></url>`).join('\n');
 expected.set('sitemap.xml', Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemap}\n</urlset>\n`));
 expected.set('.nojekyll', Buffer.alloc(0));
+for (const path of routesWithLauncher) checkLaunchTargets(expected.get(path).toString(), site.app, path);
+expected.set('deployment.json', Buffer.from(JSON.stringify(makeDeployment(site, expected), null, 2) + '\n'));
 
 for (const page of pages) {
   const path = route(page);
   const address = new URL(path.endsWith('index.html') ? path.slice(0, -10) : path, site.canonical);
   const html = expected.get(path).toString();
-  for (const [, reference] of html.matchAll(/\b(?:href|src)="([^"]+)"/gu)) {
+  const references = [...html.matchAll(/\b(?:href|src)="([^"]+)"/gu)].map(([, url]) => url);
+  for (const [, srcset] of html.matchAll(/\bsrcset="([^"]+)"/gu)) {
+    references.push(...srcset.split(',').map(candidate => candidate.trim().split(/\s+/u)[0]));
+  }
+  for (const reference of references) {
     const target = new URL(reference, address);
     if (target.origin !== address.origin) continue;
     assert.ok(target.pathname.startsWith(basePath), `${path} links outside this project site`);

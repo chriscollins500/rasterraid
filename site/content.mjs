@@ -1,5 +1,6 @@
 export const site = {
   name: 'RasterRaid',
+  app: 'rasterraid',
   repository: 'https://github.com/chriscollins500/rasterraid',
   canonical: 'https://chriscollins500.github.io/rasterraid/',
   version: '0.0.12',
@@ -7,8 +8,25 @@ export const site = {
   developerVersion: '0.0.12',
   checked: '2026-11-24',
   liveVerified: '2026-11-26',
+  liveBundle: {
+    sourceCommit: '251404d0490fc1708fffa49951443b1210fd590f',
+    snapshotSha256: '7148e11c143a9f9e09dc5a50f323abaa6f1202a8b5c491411e0159d7a0472fdb',
+    assets: 138,
+  },
   launches: { com: 'https://civitai.com/apps/run/rasterraid', red: 'https://civitai.red/apps/run/rasterraid' },
   previews: { com: 'https://civitai.com/apps/dev/rasterraid', red: 'https://civitai.red/apps/dev/rasterraid' },
+};
+
+const heroOriginal = 'rasterraid-hero.webp';
+const heroWidths = [416, 832, 1248];
+export const hero = {
+  original: heroOriginal,
+  variants: heroWidths.map(width => 'rasterraid-hero-' + width + '.webp'),
+  sizes: '(max-width: 400px) calc(100vw - 20px), (max-width: 620px) 95vw, 1536px',
+  srcset(root) {
+    return this.variants.map((file, index) => root + 'assets/' + file + ' ' + heroWidths[index] + 'w')
+      .concat(root + 'assets/' + this.original + ' 1536w').join(', ');
+  },
 };
 
 const coverageGroups = [
@@ -54,6 +72,8 @@ const coverageGroups = [
 ];
 
 const sectionHeading = (id, title) => `<h2 id="${id}">${title}</h2>`;
+const dateText = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+const dateLabel = iso => dateText.format(new Date(iso));
 const supportLink = `${site.repository}/issues/new/choose`;
 const previewLinks = `<div class="actions"><a class="button secondary" href="${site.previews.com}">Civitai.com preview</a><a class="button secondary" href="${site.previews.red}">Civitai.red preview</a></div>`;
 const runLinks = `<div class="actions"><a class="button primary" href="${site.launches.com}">Open on Civitai.com</a><a class="button secondary" href="${site.launches.red}">Open on Civitai.red</a></div>`;
@@ -77,7 +97,7 @@ export const pages = [
       <div class="actions"><a class="button primary" href="{{root}}guide/">Get started <span aria-hidden="true">→</span></a><a class="button secondary" href="#app-preview">See RasterRaid in action</a></div>
       <a class="release-link" href="{{root}}releases/">Live on Civitai · ${site.version} <span aria-hidden="true">↗</span></a>
     </div>
-    <div class="hero-art" aria-hidden="true"><img src="{{root}}assets/rasterraid-hero.webp" alt="" width="1536" height="1024" fetchpriority="high"></div>
+    <div class="hero-art" aria-hidden="true"><img src="{{root}}assets/${hero.original}" srcset="${hero.srcset('{{root}}')}" sizes="${hero.sizes}" alt="" width="1536" height="1024" fetchpriority="high" decoding="async"></div>
   </div>
 </section>
 <section class="page-width home-paths" aria-labelledby="start-path">
@@ -179,11 +199,11 @@ ${sectionHeading('storage', 'Saved workspace and receipts')}
 <p>The development build keeps up to 32 recent edit receipts with the private workspace document so it can recover interruptions. Workspace backup files contain saved searches and picks.</p>
 <p><a href="https://developer.civitai.com/apps/guide/storage.md#user-controls">Civitai’s storage controls</a> · <a href="{{root}}support/">Get help with RasterRaid</a></p>` },
   { slug: 'releases', name: 'Releases', title: 'Releases and current availability', description: 'Check which version of RasterRaid is live on Civitai.com and Civitai.red and how to verify the build.', body: `
-<aside class="callout release-state"><p class="eyebrow">${site.version} · Live on Civitai</p><h2>Open RasterRaid on Civitai</h2><p>Both domains serve RasterRaid ${site.version}. Civitai approved the release on <time datetime="${site.liveVerified}">November 26, 2026</time>. Use an account with Civitai Apps access.</p>${runLinks}</aside>
+<aside class="callout release-state"><p class="eyebrow">${site.version} · Live on Civitai</p><h2>Open RasterRaid on Civitai</h2><p>Both domains serve RasterRaid ${site.version}. Civitai approved the release on <time datetime="${site.liveVerified}">${dateLabel(site.liveVerified)}</time>. Use an account with Civitai Apps access.</p>${runLinks}</aside>
 ${sectionHeading('candidate', site.developerVersion + ' developer prerelease')}
 <ul><li>Find a moment in loaded public clips with a reference picture, search words, or a sound cue. Read English speech from the matched sample on your device.</li><li>Continue looking for an interrupted Deep Search receipt across history pages. Reopen paused public reports and check their earlier sources against the current catalog.</li><li>Check Workspace storage usage and see separate messages for oversized records and exhausted quotas.</li></ul>
 <p>The GitHub release includes the Civitai source archive, its checksum, and the runtime inventory. GitHub rebuilt the archive and signed its build provenance and SBOM. The ZIP rebuilt to 138 browser assets. Chrome, Firefox, and WebKit passed both signed developer previews with controlled storage replies. The storage reader also parsed live account limits on both domains using developer credentials.</p>
-<p>Both public Civitai listings point to the same runtime. All 138 served files matched the signed release’s browser build byte for byte on <time datetime="${site.liveVerified}">November 26, 2026</time>.</p>
+<p>Both public Civitai listings point to the same runtime. All ${site.liveBundle.assets} served files matched the signed release’s browser build byte for byte on <time datetime="${site.liveVerified}">${dateLabel(site.liveVerified)}</time>.</p>
 <div class="actions"><a class="button primary" href="${site.repository}/releases/tag/v${site.developerVersion}">${site.developerVersion} download and verification <span aria-hidden="true">↗</span></a></div>
 <p>Developer previews are available to the app author on the signed-in domain.</p>
 ${previewLinks}
@@ -195,7 +215,7 @@ ${sectionHeading('audit', '0.0.4 developer audit')}
 ${sectionHeading('latest', 'Signed 0.0.4 archive')}
 <p>The published GitHub archive preserves the earlier build and its verification record.</p>
 <ul><li>One search field for text, links and picture references, with live model filters and configurable shortcuts.</li><li>Free reports that connect exact releases with published examples, posts, guides and creator profiles.</li><li>Visual, motion and sound comparisons, plus local metadata and workflow checks.</li><li>Four itemized Linocut quotes on each developer preview and a tested confirmation and receipt-recovery flow for the published app.</li></ul>
-<p>Checked on <time datetime="${site.checked}">November 24, 2026</time>. The archived source rebuilt 96 browser assets and passed 162 automated accessibility scans across Chrome, Firefox, and WebKit.</p>
+<p>Checked on <time datetime="${site.checked}">${dateLabel(site.checked)}</time>. The archived source rebuilt 96 browser assets and passed 162 automated accessibility scans across Chrome, Firefox, and WebKit.</p>
 <p>Source archive SHA-256 <code class="digest">81d24a913e0eb1dfdc7a08f4e19ebd2ec58b2d0e83781f6abfccdfb999c28661</code>.</p>
 ${sectionHeading('signatures', 'Verify the signed release')}
 <p>GitHub reproduced the published source archive byte for byte. Its build provenance and runtime software inventory are signed. The release notes show how to check the ZIP and its signer.</p>

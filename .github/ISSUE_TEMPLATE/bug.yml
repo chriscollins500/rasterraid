@@ -2,6 +2,17 @@ name: Report a bug
 description: Report a reproducible search, preview, report or documentation problem.
 labels: [bug]
 body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did you see the problem?
+      options:
+        - Search and filters
+        - Pictures, video or audio
+        - Deep Search quotes or results
+        - Workspace or settings
+        - Documentation or GitHub Pages
+        - Something else
   - type: textarea
     id: steps
     attributes:
@@ -13,7 +24,12 @@ body:
     id: context
     attributes:
       label: App version, Civitai domain and browser
-      placeholder: 0.0.4, civitai.com, Chrome
+      placeholder: Copy the version shown in RasterRaid and add your domain and browser.
+  - type: input
+    id: example
+    attributes:
+      label: Public example or page URL
+      description: Include the exact model version, clip, article or documentation page if it is public.
   - type: markdown
     attributes:
       value: Leave private searches, account information, access tokens and Buzz balances out of this public issue.
