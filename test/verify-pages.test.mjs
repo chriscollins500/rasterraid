@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { site } from '../site/content.mjs';
 import { checkLaunchTargets, launchTargets, makeDeployment } from '../site/deployment.mjs';
-import { verifyPages } from '../site/verify.mjs';
+import { verifyPages } from '../site/verify-pages.mjs';
 
 const base = 'http://127.0.0.1:4176/rasterraid/';
 const files = new Map([
