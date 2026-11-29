@@ -5,7 +5,7 @@ export const site = {
   canonical: 'https://chriscollins500.github.io/rasterraid/',
   version: '0.0.12',
   archiveVersion: '0.0.4',
-  developerVersion: '0.0.12',
+  developerVersion: '0.0.13',
   checked: '2026-11-24',
   liveVerified: '2026-11-26',
   liveBundle: {
@@ -32,11 +32,13 @@ export const hero = {
 const coverageGroups = [
   ['Models and media', [
     ['Models, LoRAs and checkpoints', 'Search in RasterRaid', 'Filter by Civitai model family, type, creator and download access. Inspect exact releases and example pictures.'],
+    ['Search briefs', site.version === site.developerVersion ? 'Search in RasterRaid' : 'Developer preview', 'Ask for models, examples, and a setup guide in Quick search. Check exact versions, edit requirements, and retry individual sources.'],
+    ['Project setup and shot lists', site.version === site.developerVersion ? 'Search in RasterRaid' : 'Developer preview', 'Check exact model files and setup requirements, compare matched stills, or build a shot list with playable source cues.'],
     ['Workflows and files', 'Search and open on Civitai', 'Resolve exact versions, files, AIR addresses and hashes. Ask Civitai to read an eligible workflow graph or open the release.'],
     ['Gallery images', 'Search in RasterRaid', 'Search by description, tag, creator, exact release, link or visual reference. Browse the returned pictures.'],
     ['Videos', 'Search in RasterRaid', 'Play eligible clips and compare short sections by appearance, motion or sound.'],
     ['Audio and music', 'Search in RasterRaid', 'Find audio models and playable public examples. Compare eligible excerpts by acoustic traits.'],
-    ['3D assets', 'Search and open on Civitai', 'Find public 3D collections. Individual assets and interactive previews open in the Civitai 3D gallery.'],
+    ['3D assets', 'Search and open on Civitai', 'Find public collections and open the native 3D gallery. Version 0.0.13 adds article-sourced asset links, verified tags, animation handoffs and a Deep Search brief.'],
     ['Posts', 'Search in RasterRaid', 'Find published posts and show eligible picture previews.'],
     ['Tags and topics', 'Search and open on Civitai', 'Find catalog tags, sample topic pictures and open the broader native feeds.'],
   ]],
@@ -53,7 +55,7 @@ const coverageGroups = [
   ]],
   ['Events and marketplaces', [
     ['Bounties', 'Search in RasterRaid', 'Find listings with public pictures and rewards where available.'],
-    ['Challenges', 'Search and open on Civitai', 'Find references and open the current feed, status filters or winners page.'],
+    ['Challenges', 'Search and open on Civitai', 'Find public announcements and open the native feed. Version 0.0.13 keeps your search in the handoff and adds a Deep Search brief for your picks.'],
     ['Crucibles', 'Search and open on Civitai', 'Find public contest references and open the native entries and standings.'],
     ['Leaderboards', 'Open on Civitai', 'Choose a board and open the current, season or legacy view.'],
     ['Creator Services', 'Search and open on Civitai', 'Find commission guides and storefront links. Civitai shows active offers and prices.'],
@@ -200,10 +202,10 @@ ${sectionHeading('storage', 'Saved workspace and receipts')}
 <p><a href="https://developer.civitai.com/apps/guide/storage.md#user-controls">Civitai’s storage controls</a> · <a href="{{root}}support/">Get help with RasterRaid</a></p>` },
   { slug: 'releases', name: 'Releases', title: 'Releases and current availability', description: 'Check which version of RasterRaid is live on Civitai.com and Civitai.red and how to verify the build.', body: `
 <aside class="callout release-state"><p class="eyebrow">${site.version} · Live on Civitai</p><h2>Open RasterRaid on Civitai</h2><p>Both domains serve RasterRaid ${site.version}. Civitai approved the release on <time datetime="${site.liveVerified}">${dateLabel(site.liveVerified)}</time>. Use an account with Civitai Apps access.</p>${runLinks}</aside>
-${sectionHeading('candidate', site.developerVersion + ' developer prerelease')}
-<ul><li>Find a moment in loaded public clips with a reference picture, search words, or a sound cue. Read English speech from the matched sample on your device.</li><li>Continue looking for an interrupted Deep Search receipt across history pages. Reopen paused public reports and check their earlier sources against the current catalog.</li><li>Check Workspace storage usage and see separate messages for oversized records and exhausted quotas.</li></ul>
-<p>The GitHub release includes the Civitai source archive, its checksum, and the runtime inventory. GitHub rebuilt the archive and signed its build provenance and SBOM. The ZIP rebuilt to 138 browser assets. Chrome, Firefox, and WebKit passed both signed developer previews with controlled storage replies. The storage reader also parsed live account limits on both domains using developer credentials.</p>
-<p>Both public Civitai listings point to the same runtime. All ${site.liveBundle.assets} served files matched the signed release’s browser build byte for byte on <time datetime="${site.liveVerified}">${dateLabel(site.liveVerified)}</time>.</p>
+${sectionHeading('candidate', site.developerVersion + ' GitHub prerelease')}
+<ul><li>Find exact 3D asset links and verified tags. Carry a challenge search into Civitai's native feed. Both areas can quote a Deep Search brief.</li><li>Build a free setup checklist with exact files, published example pictures and guides. Get live quotes to compare the example pictures or render 18 stills under matched conditions.</li><li>Build and export a shot list with playable source cues. Deep Search can describe a selected moment and analyze the source clip's audio.</li></ul>
+<p>Download the reproducible Civitai source archive, SHA-256 checksums and runtime software inventory from GitHub. The release notes give the verification commands.</p>
+<p>Both public Civitai listings point to the same runtime. All ${site.liveBundle.assets} served files matched the verified browser build for ${site.version} byte for byte on <time datetime="${site.liveVerified}">${dateLabel(site.liveVerified)}</time>.</p>
 <div class="actions"><a class="button primary" href="${site.repository}/releases/tag/v${site.developerVersion}">${site.developerVersion} download and verification <span aria-hidden="true">↗</span></a></div>
 <p>Developer previews are available to the app author on the signed-in domain.</p>
 ${previewLinks}

@@ -10,7 +10,7 @@ const busyMessages = { restoring: 'Restoring your run…', quoting: 'Pricing the
   canceling: 'Requesting cancellation…' };
 const outputCheckLimit = 3;
 
-export function installWorkflowRun(container, { client, journal, context, simulated = false, onLookup, onOpenHistory, onAvailability }) {
+export function installWorkflowRun(container, { client, journal, context, simulated = false, onLookup, onOpenHistory, onAvailability, onResult }) {
   const session = createWorkflowSession({ client, journal, origin: context.origin, browsingLevel: simulated ? undefined : context.browsingLevel });
   const heading = element('h2', simulated ? 'Simulated Deep Search' : 'Deep Search run');
   const quote = element('p', '', 'workflow-quote');
@@ -78,7 +78,7 @@ export function installWorkflowRun(container, { client, journal, context, simula
     const unknown = run?.status === 'unknown';
     const done = runFinished(run?.status);
     const availableResults = run?.workflowId && outputsAccessible && !snapshot?.restricted && Boolean(
-      snapshot?.similarity?.ranked.length || snapshot?.text?.length || snapshot?.steps?.some(step => step.lines.length || step.transcriptScope));
+      snapshot?.similarity?.ranked.length || snapshot?.text?.length || snapshot?.steps?.some(step => step.lines.length || step.transcriptScope || step.image));
     const outputsPending = outputsAccessible && workflowOutputPending(run, snapshot);
     const delivery = outputsAccessible && snapshot && workflowDelivery(run, snapshot);
     const outputsMissing = done && (outputsPending || outputsAccessible && (delivery?.incomplete || Boolean(snapshot?.withheld)));
@@ -153,6 +153,7 @@ export function installWorkflowRun(container, { client, journal, context, simula
       checkedRun = run;
       checkedAt = snapshot;
       checkedPrevious = previousSnapshot;
+      if (outputsAccessible && run && snapshot) onResult?.(run, snapshot);
       output.replaceChildren(...workflowResultElements(run, snapshot, { ...viewOptions, outputsAccessible }));
       if (previousSnapshot && run.previous) {
         const previous = element('details', null, 'workflow-previous');

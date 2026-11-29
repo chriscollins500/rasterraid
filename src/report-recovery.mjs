@@ -51,7 +51,7 @@ export function createReportRecovery(context, filters, preferences, { now = () =
     preferences: profile,
     matches,
     discard() { discarded = true; saved.clear(); },
-    begin({ discoverSource, recordedSource }) {
+    begin({ discoverSource, recordedSource, retryScope }) {
       const attempt = ++generation;
       const reused = new Set();
       let retryable = false;
@@ -64,9 +64,18 @@ export function createReportRecovery(context, filters, preferences, { now = () =
         const key = JSON.stringify([kind, ...args.map(ordered), ordered(settings)]);
         const previous = saved.get(key);
         const age = previous && now() - previous.checkedAt;
-        if (previous && previous.attempt < attempt && age >= 0 && age < reuseMs) {
+        const leaveSource = kind === 'brief' && retryScope && args[0].scope !== retryScope;
+        if (previous && previous.attempt < attempt && (leaveSource || !previous.failure && age >= 0 && age < reuseMs)) {
           reused.add(key);
+          retryable ||= previous.failure === 'retryable';
+          if (previous.error) throw Object.assign(new Error('This source was unavailable during the previous check.'), { status: previous.status });
           return structuredClone(previous.result);
+        }
+        function remember(entry) {
+          if (!matches(viewer) || generation !== attempt) return;
+          saved.delete(key);
+          if (saved.size >= sourceLimit) saved.delete(saved.keys().next().value);
+          saved.set(key, { ...entry, checkedAt: now(), attempt });
         }
         let result;
         try {
@@ -74,16 +83,13 @@ export function createReportRecovery(context, filters, preferences, { now = () =
         } catch (error) {
           signal?.throwIfAborted();
           if (transient(error?.status)) retryable = true;
+          if (kind === 'brief') remember({ error: true, status: error?.status, failure: reportSourceFailure(null, error?.status) });
           throw error;
         }
         signal?.throwIfAborted();
         const failure = reportSourceFailure(result);
         if (failure === 'retryable') retryable = true;
-        if (!failure && !result.ownerStatus && matches(viewer) && generation === attempt) {
-          saved.delete(key);
-          if (saved.size >= sourceLimit) saved.delete(saved.keys().next().value);
-          saved.set(key, { result: structuredClone(result), checkedAt: now(), attempt });
-        }
+        if ((!failure || kind === 'brief') && !result.ownerStatus) remember({ result: structuredClone(result), failure });
         return result;
       }
 
@@ -94,6 +100,7 @@ export function createReportRecovery(context, filters, preferences, { now = () =
           read('search', viewer, [filters], options, () => discoverSource(viewer, filters, options)),
         recordedSource: (viewer, records, filters, options) =>
           read('versions', viewer, [records, filters], options, () => recordedSource(viewer, records, filters, options)),
+        briefSource: (viewer, identity, options, request) => read('brief', viewer, [identity], options, request),
       };
     },
   };

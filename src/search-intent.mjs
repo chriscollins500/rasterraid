@@ -1,4 +1,6 @@
 import { pastedExamplePair } from './example-comparison.mjs';
+import { mergeModelBriefFilters } from './model-brief.mjs';
+import { parseSearchBrief } from './search-brief.mjs';
 import { searchTarget } from './search.mjs';
 import { startsStoryBrief, storyInput } from './story-research.mjs';
 
@@ -14,6 +16,10 @@ const handle = /^(?:(?:explore|show me|find work by)\s+)?(@[\p{L}\p{N}_-]{1,80}(
 const singleLink = /^https:\/\/[^\s]+$/iu;
 
 const catalogTasks = [
+  ['assets3d', 'Search 3D assets', /^(?:(?:find|show(?: me)?|search for)\s+)?3d\s+(?:models|assets)\s+(?:of|for|tagged)\s+/iu,
+    /^(?:(?:buscar|muestra)\s+)?(?:modelos|recursos)\s+3d\s+(?:de|para)\s+/iu],
+  ['challenges', 'Search challenges', /^(?:(?:find|show(?: me)?|search for)\s+)?challenges\s+(?:for|about|on|with)\s+/iu,
+    /^(?:(?:buscar|muestra)\s+)?(?:desafíos|retos)\s+(?:de|para|sobre)\s+/iu],
   ['gallery', 'Find gallery pictures', /^(?:(?:find|show(?: me)?|search for)\s+)?(?:pictures|photos|images|illustrations)\s+(?:of|with|about)\s+/iu,
     /^(?:(?:buscar|muestra)\s+)?(?:imágenes|imagenes|fotos)\s+(?:de|sobre)\s+/iu,
     /^(?:(?:trouver|cherche)\s+(?:des\s+)?)?(?:photos|images)\s+(?:de|sur)\s+/iu],
@@ -45,7 +51,7 @@ export function suggestedCatalogSearch(value) {
   return null;
 }
 
-export function quickSearchIntent(value) {
+export function quickSearchIntent(value, choices) {
   const query = value.trim();
   if (!query || query.length > 500) return null;
   if (pastedExamplePair(query)) return { reportType: 'examplePair', label: 'Compare settings', query };
@@ -66,5 +72,21 @@ export function quickSearchIntent(value) {
       if (kinds.includes(target.kind)) return { reportType, label, query: target.download?.link ?? link, literal: true };
     } catch { return null; }
   }
+  const brief = parseSearchBrief(query, choices);
+  if (brief) return { reportType: 'brief', label: 'Search and check sources', query, literal: true, brief };
+  const area = suggestedCatalogSearch(query);
+  if (area && ['assets3d', 'challenges'].includes(area.scope)) return { ...area, literal: true };
   return null;
+}
+
+export function resolveSearchAction(filters, action) {
+  if (action?.brief) {
+    const model = mergeModelBriefFilters(action.brief.filters, filters);
+    if (model.conflict) return { conflict: model.conflict };
+    return { filters: { ...filters, ...model.filters, scope: 'report', reportType: 'brief',
+      reportSources: action.brief.sources, query: action.query } };
+  }
+  if (action?.reportType) return { filters: { ...filters, scope: 'report', reportType: action.reportType, query: action.query } };
+  if (action?.scope) return { filters: { ...filters, scope: action.scope, query: action.query } };
+  return { filters };
 }

@@ -18,9 +18,10 @@ export function configureReportControls(form) {
   const fieldset = form.querySelector('#report-source-options');
   const select = form.elements.reportType;
   const fields = new Map();
-  for (const [value, { title }] of Object.entries(reportTypes)) {
+  for (const [value, { title, automatic }] of Object.entries(reportTypes)) {
     const option = element('option', title);
     option.value = value;
+    option.hidden = Boolean(automatic);
     select.append(option);
   }
   const publicWorkOption = select.querySelector('option[value="publicWork"]');
@@ -469,7 +470,98 @@ function renderStoryPlan(report, context, onLookup) {
   return plan;
 }
 
-export function renderReport(container, report, context, onLookup, { onCompareSetup, graphicsMemory } = {}) {
+function renderBriefAnswer(report, context, { onRemoveRequirement, onUseBriefReference }) {
+  const brief = report.brief;
+  const answer = element('section', null, 'brief-answer');
+  const needs = [brief.appearance && 'Picture look · ' + brief.appearance,
+    brief.guide && (brief.tool ? brief.tool + ' setup' : 'Setup guide')].filter(Boolean);
+  answer.append(element('p', [brief.subject, ...needs].join(' · '), 'brief-subject'));
+  if (report.constraints.length) {
+    const chips = element('div', null, 'brief-requirements');
+    chips.setAttribute('role', 'group');
+    chips.setAttribute('aria-label', 'Checked model requirements');
+    for (const requirement of report.constraints) {
+      const [field] = requirement;
+      const label = reportConstraint(requirement);
+      const chip = element(onRemoveRequirement ? 'button' : 'span', label + (onRemoveRequirement ? ' ×' : ''), 'chip');
+      if (onRemoveRequirement) {
+        chip.type = 'button';
+        chip.setAttribute('aria-label', 'Search without ' + label);
+        chip.addEventListener('click', () => onRemoveRequirement(field, chip));
+      }
+      chips.append(chip);
+    }
+    answer.append(chips);
+  }
+  if (brief.matches.length) {
+    const choices = element('div', null, 'brief-matches');
+    const referenceAvailable = brief.matches.filter(item => item.picture?.preview).length > 1;
+    for (const match of brief.matches) {
+      const card = element('article', null, 'report-source-card brief-match');
+      const title = element('h4');
+      title.append(sourceLink(match.link, match.title + ' ↗', context));
+      card.append(title);
+      const facts = [match.family, match.type, match.download].filter(Boolean);
+      if (facts.length) card.append(element('p', facts.join(' · ')));
+      if (match.picture?.preview) {
+        const { picture } = match;
+        const link = sourceLink(picture.link, '', context);
+        link.setAttribute('aria-label', 'Open example for ' + match.title);
+        link.classList.add('brief-picture');
+        const image = element('img');
+        image.src = picture.preview;
+        image.alt = '';
+        image.loading = 'lazy';
+        image.referrerPolicy = 'no-referrer';
+        image.addEventListener('error', () => { link.hidden = true; }, { once: true });
+        link.append(image);
+        card.append(link, element('p', picture.briefBasis === 'recorded' ? 'Published settings name this version' : 'Civitai lists this picture for the version'));
+        if (picture.briefPromptMatch) card.append(element('p', 'The published prompt mentions your requested look.'));
+        const setup = picture.briefSetup;
+        if (setup && (setup.settings.length || setup.runtime || setup.weights.length || setup.dependencies.length)) {
+          const details = element('details');
+          const list = element('ul');
+          if (setup.runtime) list.append(element('li', 'Tool recorded · ' + setup.runtime));
+          for (const { label, value } of setup.settings) list.append(element('li', label + ' · ' + value));
+          for (const weight of setup.weights) list.append(element('li', 'Recorded strength · ' + weight));
+          if (setup.dependencies.length) list.append(element('li', 'Other versions named · ' + setup.dependencies.join(', ')));
+          if (setup.incomplete) list.append(element('li', 'Some resources could not be identified by exact version.'));
+          details.append(element('summary', 'Published example settings'), list);
+          card.append(details);
+        } else card.append(element('p', 'Setup details could not be confirmed.'));
+        if (referenceAvailable && onUseBriefReference) {
+          const button = element('button', 'Use picture as look reference', 'chip');
+          button.type = 'button';
+          button.addEventListener('click', () => onUseBriefReference(picture.link));
+          card.append(button);
+        }
+      } else if (brief.examples) card.append(element('p', 'No verified example is ready for this release.'));
+      choices.append(card);
+    }
+    answer.append(choices);
+  } else {
+    const models = report.rails.find(item => item.scope === 'models');
+    if (models?.status === 'waiting') answer.append(element('p', 'Checking model releases.'));
+    else if (models?.status === 'empty') answer.append(element('p', 'No releases met the checked requirements.'));
+  }
+  if (brief.galleryLeads) answer.append(element('p', 'Gallery results below are separate visual leads.'));
+  if (brief.guides.length) {
+    const guides = element('div', null, 'report-connections');
+    guides.append(element('h4', 'Setup reading'));
+    for (const item of brief.guides) {
+      const card = element('div', null, 'report-connection');
+      card.append(sourceLink(item.link, item.title + ' ↗', context));
+      if (item.general) card.append(element('p', 'General setup guide'));
+      if (item.passage?.excerpt) card.append(element('p', item.passage.excerpt));
+      guides.append(card);
+    }
+    answer.append(guides);
+  }
+  return answer;
+}
+
+export function renderReport(container, report, context, onLookup,
+  { onCompareSetup, graphicsMemory, onRetrySource, onRemoveRequirement, onUseBriefReference } = {}) {
   container.replaceChildren();
   container.hidden = !report;
   if (!report) return;
@@ -479,6 +571,7 @@ export function renderReport(container, report, context, onLookup, { onCompareSe
   copy.addEventListener('click', () => showReportExport(reportMarkdown(report, graphicsMemory)));
   header.append(element('h3', 'Search summary'), copy);
   container.append(header);
+  if (report.brief) container.append(renderBriefAnswer(report, context, { onRemoveRequirement, onUseBriefReference }));
   const hashNote = hashLookupNote(report.hashStatus);
   if (hashNote) container.append(element('p', hashNote));
   if (report.downloadNote) container.append(element('p', report.downloadNote));
@@ -634,6 +727,12 @@ export function renderReport(container, report, context, onLookup, { onCompareSe
       (rail.status === 'ready' ? '' : ' · ' + status) : status));
     if (['models', 'ownedModels'].includes(rail.scope) && constraintsShown) card.classList.add('report-filtered');
     if (rail.picks[0]) card.append(evidenceSource(rail.picks[0], context, onLookup));
+    if (rail.retryable && onRetrySource) {
+      const retry = element('button', 'Retry ' + rail.label.toLowerCase(), 'chip');
+      retry.type = 'button';
+      retry.addEventListener('click', () => onRetrySource(rail.scope, retry));
+      card.append(retry);
+    }
     if (rail.nativeLink && (rail.scope === 'models' || rail.status !== 'ready' || !rail.count)) {
       card.append(sourceLink(rail.nativeLink, 'Browse on Civitai ↗', context));
       if (rail.nativeModelExclusions) card.append(element('p', 'Word exclusions apply in RasterRaid.'));
@@ -641,7 +740,12 @@ export function renderReport(container, report, context, onLookup, { onCompareSe
     }
     grid.append(card);
   }
-  container.append(grid);
+  if (report.brief) {
+    const sources = element('details', null, 'brief-sources');
+    sources.open = report.rails.some(rail => rail.retryable);
+    sources.append(element('summary', 'Sources checked'), grid);
+    container.append(sources);
+  } else container.append(grid);
   if (report.connections.length) {
     const linked = element('div', null, 'report-connections');
     linked.append(element('h4', 'Verified connections'));

@@ -31,7 +31,7 @@ function words(value) {
     ({ key: wordKey(match[0]), start: match.index, end: match.index + match[0].length }));
 }
 
-function articleBlocks(article) {
+export function articleBlocks(article) {
   const blocks = [];
   const anchors = new Map();
   let section = null;

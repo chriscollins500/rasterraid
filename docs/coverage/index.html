@@ -34,13 +34,17 @@
 <p>Both domains have been checked with the current developer build. The catalog you see depends on your Civitai account, browsing settings and the host’s available routes. For some areas RasterRaid finds the relevant listing, then opens Civitai’s full feed.</p>
 <div class="coverage-controls" id="coverage-controls" hidden>
   <div><label for="coverage-filter">Filter search areas</label><input id="coverage-filter" type="search" placeholder="Try audio, auctions or downloads" autocomplete="off"></div>
-  <div><label for="coverage-method">Access</label><select id="coverage-method"><option value="">All access types</option><option>Search in RasterRaid</option><option>Search and open on Civitai</option><option>Open on Civitai</option><option>Requires sign-in</option></select></div>
+  <div><label for="coverage-method">Access</label><select id="coverage-method"><option value="">All access types</option><option>Search in RasterRaid</option><option>Developer preview</option><option>Search and open on Civitai</option><option>Open on Civitai</option><option>Requires sign-in</option></select></div>
   <p id="coverage-status" role="status" aria-atomic="true"></p>
 </div>
 <section class="coverage-group" data-coverage-group>
   <h2 id="models-and-media">Models and media</h2>
   <dl class="coverage-list"><div class="coverage-row" data-coverage-row data-method="Search in RasterRaid">
     <dt>Models, LoRAs and checkpoints</dt><dd><span class="coverage-method">Search in RasterRaid</span><p>Filter by Civitai model family, type, creator and download access. Inspect exact releases and example pictures.</p></dd>
+  </div><div class="coverage-row" data-coverage-row data-method="Developer preview">
+    <dt>Search briefs</dt><dd><span class="coverage-method">Developer preview</span><p>Ask for models, examples, and a setup guide in Quick search. Check exact versions, edit requirements, and retry individual sources.</p></dd>
+  </div><div class="coverage-row" data-coverage-row data-method="Developer preview">
+    <dt>Project setup and shot lists</dt><dd><span class="coverage-method">Developer preview</span><p>Check exact model files and setup requirements, compare matched stills, or build a shot list with playable source cues.</p></dd>
   </div><div class="coverage-row" data-coverage-row data-method="Search and open on Civitai">
     <dt>Workflows and files</dt><dd><span class="coverage-method">Search and open on Civitai</span><p>Resolve exact versions, files, AIR addresses and hashes. Ask Civitai to read an eligible workflow graph or open the release.</p></dd>
   </div><div class="coverage-row" data-coverage-row data-method="Search in RasterRaid">
@@ -50,7 +54,7 @@
   </div><div class="coverage-row" data-coverage-row data-method="Search in RasterRaid">
     <dt>Audio and music</dt><dd><span class="coverage-method">Search in RasterRaid</span><p>Find audio models and playable public examples. Compare eligible excerpts by acoustic traits.</p></dd>
   </div><div class="coverage-row" data-coverage-row data-method="Search and open on Civitai">
-    <dt>3D assets</dt><dd><span class="coverage-method">Search and open on Civitai</span><p>Find public 3D collections. Individual assets and interactive previews open in the Civitai 3D gallery.</p></dd>
+    <dt>3D assets</dt><dd><span class="coverage-method">Search and open on Civitai</span><p>Find public collections and open the native 3D gallery. Version 0.0.13 adds article-sourced asset links, verified tags, animation handoffs and a Deep Search brief.</p></dd>
   </div><div class="coverage-row" data-coverage-row data-method="Search in RasterRaid">
     <dt>Posts</dt><dd><span class="coverage-method">Search in RasterRaid</span><p>Find published posts and show eligible picture previews.</p></dd>
   </div><div class="coverage-row" data-coverage-row data-method="Search and open on Civitai">
@@ -82,7 +86,7 @@
   <dl class="coverage-list"><div class="coverage-row" data-coverage-row data-method="Search in RasterRaid">
     <dt>Bounties</dt><dd><span class="coverage-method">Search in RasterRaid</span><p>Find listings with public pictures and rewards where available.</p></dd>
   </div><div class="coverage-row" data-coverage-row data-method="Search and open on Civitai">
-    <dt>Challenges</dt><dd><span class="coverage-method">Search and open on Civitai</span><p>Find references and open the current feed, status filters or winners page.</p></dd>
+    <dt>Challenges</dt><dd><span class="coverage-method">Search and open on Civitai</span><p>Find public announcements and open the native feed. Version 0.0.13 keeps your search in the handoff and adds a Deep Search brief for your picks.</p></dd>
   </div><div class="coverage-row" data-coverage-row data-method="Search and open on Civitai">
     <dt>Crucibles</dt><dd><span class="coverage-method">Search and open on Civitai</span><p>Find public contest references and open the native entries and standings.</p></dd>
   </div><div class="coverage-row" data-coverage-row data-method="Open on Civitai">

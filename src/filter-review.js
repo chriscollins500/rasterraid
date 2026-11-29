@@ -46,17 +46,18 @@ function sampledOption(fields, filters, rows, previous, identity, describe, prev
 }
 
 function reviewable(search, current) {
-  return current && search && search.context === current && !current.connectionLost &&
-    search.phase === 'complete' && !search.catalogFailure;
+  const brief = search?.result.report?.brief;
+  return current && search && search.context === current && !current.connectionLost && search.phase === 'complete' &&
+    (!search.catalogFailure || brief && ['empty', 'ready'].includes(search.result.report.rails.find(rail => rail.scope === 'models')?.status));
 }
 
 export function canReviewModelFilters(search, current) {
   return Boolean(reviewable(search, current) &&
-    ['models', 'all'].includes(search.filters.scope) && search.result.target.kind === 'text' &&
+    (['models', 'all'].includes(search.filters.scope) || search.result.report?.brief) && search.result.target.kind === 'text' &&
     search.result.candidates.length <= 2 && modelFields(search.filters).length);
 }
 
-async function reviewFilterChanges(context, fields, sample, { signal, fetcher, onProgress = () => {} }, batchSize = 1) {
+async function reviewFilterChanges(context, fields, sample, { signal, fetcher, onProgress = () => {}, singleOnly = false }, batchSize = 1) {
   const state = { total: fields.length, tested: 0, options: [], incomplete: false, pause: null };
   async function check(probes, counter, concurrency) {
     for (let index = 0; index < probes.length; index += concurrency) {
@@ -82,7 +83,7 @@ async function reviewFilterChanges(context, fields, sample, { signal, fetcher, o
     }
   }
   await check(fields.map(field => [field]), state, batchSize);
-  if (fields.length > 1 && !state.options.length && !state.incomplete && !state.pause) {
+  if (!singleOnly && fields.length > 1 && !state.options.length && !state.incomplete && !state.pause) {
     const pairs = fields.flatMap((first, index) => fields.slice(index + 1).map(second => [first, second]));
     state.pairs = { tested: 0, total: pairs.length };
     onProgress(state);
@@ -93,13 +94,14 @@ async function reviewFilterChanges(context, fields, sample, { signal, fetcher, o
 
 export function reviewModelFilters(search, options = {}) {
   const { filters, result, context } = search;
+  const query = result.report?.brief?.subject ?? result.target.value;
   const previous = new Set(result.candidates.map(row => row.modelId));
   return reviewFilterChanges(context, modelFields(filters), async fields => {
-    const reply = await sampleModelFilterChanges(context, result.target.value, filters, fields, options);
+    const reply = await sampleModelFilterChanges(context, query, filters, fields, options);
     const option = fields.length > 1 && reply.incomplete ? null : sampledOption(fields, filters, reply.items, previous, 'modelId',
       (field, row) => modelChange(field, filters, row));
     return { ...reply, option };
-  }, options, 2);
+  }, { ...options, singleOnly: Boolean(result.report?.brief) }, 2);
 }
 
 const periodDays = new Map([['Day', 1], ['Week', 7], ['Month', 31], ['Year', 366]]);

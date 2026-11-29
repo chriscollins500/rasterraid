@@ -226,8 +226,13 @@ export function createFilterControls(form, getContext) {
   const showModelFilters = () => modelScopes.has(scope.value) || scope.value === 'report' &&
     (ownerSearch() || reportControls.sources().includes('models'));
 
+  function modelBriefChoices() {
+    return { bases: available.baseModels, types: available.modelTypes.map(value => ({ value, label: modelTypeLabel(value) })),
+      formats: selectValues(form.elements.fileFormat) };
+  }
+
   function searchAction() {
-    if (scope.value === 'all') return quickSearchIntent(query.value);
+    if (scope.value === 'all') return quickSearchIntent(query.value, modelBriefChoices());
     if (pictureSearchReady && isVisualGalleryScope(scope.value) && !protectedReference(query.value)) {
       return { picture: true, label: scope.value === 'videos' ? 'Find clips by picture' : 'Search with picture', literal: true };
     }
@@ -237,10 +242,7 @@ export function createFilterControls(form, getContext) {
   function catalogSuggestion(action = searchAction()) {
     if (action) return null;
     const modelSearch = ['all', 'models'].includes(scope.value);
-    const brief = modelSearch && compileModelBrief(query.value, {
-      bases: available.baseModels, types: available.modelTypes.map(value => ({ value, label: modelTypeLabel(value) })),
-      formats: selectValues(form.elements.fileFormat),
-    });
+    const brief = modelSearch && compileModelBrief(query.value, modelBriefChoices());
     if (brief) {
       const selected = Object.fromEntries(new FormData(form));
       for (const facet of [baseFacet, typeFacet]) {
@@ -416,11 +418,11 @@ export function createFilterControls(form, getContext) {
     const prompt = {
       all: 'Search a style, name, or link',
       audio: 'Search a genre, audio model or Civitai link',
-      assets3d: 'Search 3D collection names or paste a 3D asset link',
+      assets3d: 'Search a 3D tag, collection name, or asset link',
       posts: 'Search themes, @creators, or paste a post link',
       storylines: 'Find a linked story or paste a Storyline URL',
       bounties: 'Search bounty titles, @creators, or paste a bounty link',
-      challenges: 'Search challenge references or paste a Civitai challenge link',
+      challenges: 'Search a challenge name or paste a Civitai link',
       crucibles: 'Find a contest by name or paste a Crucible link',
       leaderboards: 'Search for a leaderboard by name or topic',
       services: 'Search commission topics or paste a service link',

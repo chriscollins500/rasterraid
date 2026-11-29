@@ -47,8 +47,8 @@
       "sha256": "a3ad3fe4d50a2ac0f86de5311e3ce0d1f22631e7186051b08bc810ae0e415d2a"
     },
     "coverage/index.html": {
-      "bytes": 13174,
-      "sha256": "35e099a657c6b165d998c124213557ba79c5416783ffd1db0bf8cede5075b913"
+      "bytes": 13968,
+      "sha256": "7fa9102fe4232aff72ee5b74c420bf5cb7080d73be1a81aae730d6c900b6c4c2"
     },
     "deep-search/index.html": {
       "bytes": 6055,
@@ -60,19 +60,19 @@
     },
     "guide/index.html": {
       "bytes": 10140,
-      "sha256": "b69fac886a9cbdcea1bf8115845510e7fc5ff0f9b360993461c10552c72d30d7"
+      "sha256": "724890f7e996c5022f5d751c0c2692d1994c1a29d4e467950181f310cade3c62"
     },
     "index.html": {
       "bytes": 6013,
-      "sha256": "1c8661f26a97f60f9e35d5659499c11de66a43f900cf604c56f977dd642f8194"
+      "sha256": "e939712f07c331f213d8e37c9c2f517eb6a1b5320d47d4e9b8f2bba0ab54ff6e"
     },
     "privacy/index.html": {
       "bytes": 5270,
       "sha256": "3bd466ca35da87c3d2c36acc5a534d35bb6400ab8081c53f36d57c8bd14fabdb"
     },
     "releases/index.html": {
-      "bytes": 7623,
-      "sha256": "e3ca6daed8dd499edea17eed68acd8e7d670d305a18a01f939d5bdd028223145"
+      "bytes": 7415,
+      "sha256": "fe86d13a4df3b65c3b428f3c22e80b41fcf8a501c5ab06c63df709c1b41fbb9e"
     },
     "sitemap.xml": {
       "bytes": 796,
@@ -84,8 +84,8 @@
     },
     "workspace/index.html": {
       "bytes": 5481,
-      "sha256": "d2fa9a28bd31b310fd5a15dc2ad5217b1e29aeb39828ede009a8bf9e66a1334f"
+      "sha256": "d0f8d91dcb019d4f0f62ca605a840cb3756a8a77c9015cdce4ae564f60106627"
     }
   },
-  "digest": "bb06cc7e55acba83817ed077b42602ac8ce6601702c8cb5aa389b2d8272a2814"
+  "digest": "3a508f602de55edc79fe20f2befccae0e461a7d6a4f0e7080387c7acd397f9fa"
 }

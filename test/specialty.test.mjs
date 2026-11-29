@@ -187,17 +187,36 @@ test('3D discovery merges typed public collection sources and keeps the native a
           row(4, { type: 'Model' }), row(5, { isPublic: false }), row(6, { nsfwLevel: 4 }),
         ] });
       }
-      assert.deepEqual(JSON.parse(config.body).queries[0].filter, 'type = "Model3D"');
+      if (url.pathname === '/api/v1/articles') {
+        return json({ items: [{ id: 31, nsfwLevel: 1 }, { id: 32, nsfwLevel: 1 }, { id: 33, nsfwLevel: 1 }] });
+      }
+      if (url.pathname.startsWith('/api/v1/articles/')) {
+        const id = Number(url.pathname.split('/').at(-1));
+        return json({
+          id: id === 33 ? 99 : id, nsfwLevel: 1, status: 'Published', availability: id === 32 ? 'Private' : 'Public',
+          title: 'Sculpture choices', coverImage: { id: 993, nsfwLevel: 1, url: host + 'article.jpg' },
+          content: '<p>Example: <a href="https://civitai.com/3d-models/' + id + '/carved-relief">Carved sculpture</a> with stone texture.</p>' +
+            '<p><a href="/3d-models/41/edit">Sculpture edit</a> <a href="https://example.test/3d-models/42">Sculpture</a></p>',
+        });
+      }
+      assert.equal(url.pathname, '/api/search/multi-search');
+      const [collections, tags] = JSON.parse(config.body).queries;
+      assert.equal(collections.filter, 'type = "Model3D"');
+      assert.deepEqual(tags.filter, ['tags.name = "sculpture"']);
       return json({ results: [{ hits: [
         row(3, { nsfwLevel: [1, 2] }), row(7, { nsfwLevel: [1], metrics: { itemCount: 4 } }), row(8, { nsfwLevel: [1, 4] }),
-      ] }] });
+      ] }, { hits: [{ tags: [{ id: 12, name: 'sculpture' }, { id: 13, name: 'carved' }] }] }] });
     },
   });
   assert.deepEqual(result.related.assets3d.map(item => [item.link, item.description, item.preview]), [
+    [context.origin + '/3d-models/31', '', host + 'article.jpg'],
     [context.origin + '/collections/3', '2 items', host + 'sculpt.jpg'],
     [context.origin + '/collections/7', '4 items', null],
   ]);
-  assert.equal(result.nativeLink, context.origin + '/3d-models');
+  assert.equal(result.related.assets3d[0].source, context.origin + '/articles/31');
+  assert.match(result.related.assets3d[0].summary, /stone texture/u);
+  assert.equal(result.nativeLink, context.origin + '/3d-models?tags=12');
+  assert.equal(result.nativeActions[0].link, context.origin + '/3d-models?tags=12&animated=true');
   const exact = await discover(context, { scope: 'assets3d', query: 'https://civitai.com/3d-models/19/robot' }, {
     fetcher() { assert.fail('Native detail links do not call a restricted endpoint'); },
   });

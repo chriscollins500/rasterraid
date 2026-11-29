@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readBountyPage } from '../src/bounties.mjs';
+import { catalogResearch } from '../src/catalog-research.mjs';
 import { watchHost } from '../src/civitai-host.js';
 import { discover } from '../src/search.mjs';
 
@@ -70,12 +71,13 @@ test('challenge search distinguishes article references and guides and opens eve
       assert.equal(url.origin, context.origin);
       assert.equal(config.headers.Authorization, undefined);
       const id = Number(url.pathname.split('/').at(-1));
-      if (!id) return Response.json({ items: [{ id: 42, nsfwLevel: 1 }, { id: 43, nsfwLevel: 1 }] });
+      if (!id) return Response.json({ items: [{ id: 42, nsfwLevel: 1 }] });
       return Response.json({
         id, status: 'Published', availability: 'Public', nsfwLevel: 1,
         title: id === 42 ? 'My community challenge' : 'Community challenges are now live',
         tags: [{ name: 'announcement' }],
-        content: id === 42 ? '<a href="https://civitai.com/challenges/events/15/bright-gardens">Bright Gardens</a><a href="/challenges/create">Create</a>' : '',
+        content: id === 42 ? '<p>Enter by Friday for <a href="https://civitai.com/challenges/events/15/bright-gardens">Bright Gardens</a>.</p>' +
+          '<p><a href="/challenges/create">Create</a></p>' : '',
         coverImage: cover(1, 1),
       });
     },
@@ -83,13 +85,46 @@ test('challenge search distinguishes article references and guides and opens eve
   assert.deepEqual(result.related.challenges.map(item => [item.title, item.link, item.source]), [
     ['Bright Gardens', context.origin + '/challenges/events/15', context.origin + '/articles/42'],
   ]);
+  assert.match(result.related.challenges[0].summary, /Enter by Friday/u);
+  assert.equal(result.related.guides[0].link, context.origin + '/articles/32999');
   assert.equal(result.related.guides[0].preview, cover(1, 1).url);
-  assert.ok(result.nativeActions.some(item => item.link === context.origin + '/challenges?status=completed'));
+  assert.equal(result.nativeLink, context.origin + '/challenges?query=community+challenge');
+  assert.ok(result.nativeActions.some(item => item.link === context.origin + '/challenges?query=community+challenge&status=completed'));
   assert.ok(result.nativeActions.some(item => item.link === context.origin + '/challenges/winners'));
   const exact = await discover(context, { query: 'https://civitai.com/challenges/events/15/bright-gardens' }, {
     fetcher() { assert.fail('Exact native links do not require a catalog read'); },
   });
   assert.equal(exact.nativeLink, context.origin + '/challenges/events/15');
+});
+
+test('a paid challenge brief retains dated entry details from a single-event announcement', async () => {
+  const event = context.origin + '/challenges/429';
+  const source = context.origin + '/articles/33215';
+  const discoverWithArticle = ambiguous => discover(context, { scope: 'challenges', query: 'garden challenge' }, {
+    fetcher(url) {
+      const id = Number(url.pathname.split('/').at(-1));
+      if (!id) return Response.json({ items: [{ id: 33215, nsfwLevel: 1 }] });
+      return Response.json({ id, title: 'Garden challenge announcement', status: 'Published', availability: 'Public', nsfwLevel: 1,
+        content: '<p>Read about the <a href="/challenges/429/garden">Garden challenge</a>.</p>' +
+          (ambiguous ? '<p><a href="/challenges/430/garden-night">Garden at Night</a></p>' : '') +
+          '<h2>Prize Pool</h2><p>Starting at 1,000 Buzz plus 25 Buzz per entry.</p>' +
+          '<p><strong>Timeline</strong> Starts: July 25, 2026. Ends: August 24, 2026.</p>' +
+          '<h2>Entry requirements</h2><p>Submit one original garden image.</p>',
+      });
+    },
+  });
+  const paidEvidence = result => {
+    const { plans } = catalogResearch(result, result.related, 'challenges', context.origin, new Set([event]));
+    assert.deepEqual(plans[0].sources.map(item => item.link), [event, source]);
+    const [step] = plans[0].body.steps;
+    return JSON.parse(step.input.messages[1].content).items[0];
+  };
+  const { facts } = paidEvidence(await discoverWithArticle(false));
+  assert.match(facts.join(' '), /1,000 Buzz plus 25 Buzz/u);
+  assert.match(facts.join(' '), /July 25, 2026.*August 24, 2026/u);
+  assert.match(facts.join(' '), /Submit one original garden image/u);
+  const ambiguous = paidEvidence(await discoverWithArticle(true));
+  assert.doesNotMatch(ambiguous.facts.join(' '), /1,000 Buzz|August 24|one original garden image/u);
 });
 
 test('Crucible title recovery keeps real article references, host-specific links, and rated covers', async () => {
@@ -145,7 +180,7 @@ test('leaderboard shortcuts respect domain-specific boards and preserve season, 
   assert.equal(legacy.nativeLink, context.origin + '/leaderboard/flux?board=legend');
 });
 
-test('host bridge forwards Crucible read paths and board positions while excluding contest actions', () => {
+test('host bridge forwards catalog filters and board positions while excluding unapproved navigation', () => {
   const parent = { postMessage: message => messages.push(message) };
   const messages = [];
   let receive;
@@ -161,16 +196,23 @@ test('host bridge forwards Crucible read paths and board positions while excludi
   for (const path of [
     '/crucibles/414', '/crucibles?query=neon+dreams&status=Completed', '/crucibles?contentType=video',
     '/leaderboard/flux?date=2026-11-01#35', '/leaderboard/crucible-judges?board=legend',
+    '/challenges?query=neon+dreams&status=active', '/challenges/15', '/3d-models?tags=12&animated=true', '/3d-models/31',
+    '/challenges?query=neon&query=dreams', '/challenges?status=active&status=completed', '/challenges?query=neon#invalid',
+    '/challenges?status=created', '/challenges/create', '/challenges/15/edit',
+    '/3d-models?tags=12&tags=13', '/3d-models?tags=2147483648', '/3d-models?animated=false', '/3d-models?unrated=true',
     '/crucibles/414?submit=1', '/crucibles/414/judge', '/crucibles/create', '/crucibles?status=Cancelled',
     '/crucibles?status=Active&status=Pending', '/leaderboard/crucible-judges?board=invalid',
     '/leaderboard/flux#bad', '/leaderboard/crucible-judges?redirect=https://example.com',
   ]) host.open(context.origin + path);
   host.open('https://civitai.com/leaderboard/flux');
+  host.open('https://civitai.com/challenges?query=neon');
+  host.open('https://civitai.com/3d-models?tags=12');
   assert.deepEqual(messages.filter(message => message.type === 'NAVIGATE').map(message => message.payload.path), [
     '/crucibles/414', '/crucibles?query=neon+dreams&status=Completed', '/crucibles?contentType=video',
     '/leaderboard/flux?date=2026-11-01#35', '/leaderboard/crucible-judges?board=legend',
+    '/challenges?query=neon+dreams&status=active', '/challenges/15', '/3d-models?tags=12&animated=true', '/3d-models/31',
   ]);
   assert.deepEqual(messages.at(-1).payload, {
-    path: '/leaderboard/crucible-judges?board=legend', scope: 'site', target: 'new_tab',
+    path: '/3d-models/31', scope: 'site', target: 'new_tab',
   });
 });

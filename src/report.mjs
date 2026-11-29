@@ -1,5 +1,6 @@
 import { numericId, SITE_ORIGINS, text } from './catalog.mjs';
 import { catalogResearchItems } from './catalog-research.mjs';
+import { rankArticlePassages, readArticlePassageSources } from './article-passages.mjs';
 import { collectionTraceCoverage, collectionTrailSources, tracePublicCollection } from './collection-trace.mjs';
 import { followGuideReferences } from './guide-trace.mjs';
 import { hydratePosts } from './community.mjs';
@@ -10,7 +11,7 @@ import { describeReferenceEdits, editVerificationPriorities, pictureIntegrityTex
   studioEditSession } from './reference-provenance.mjs';
 import { readUpgradeEvidence, upgradeFacts, upgradeForSearch, upgradeGuideLabel, upgradeGuides, upgradeMemoryComparison, upgradeStorageChange } from './upgrade-evidence.mjs';
 import { GROUPS, resultGroups } from './view.js';
-import { foldSearchText } from './query-language.mjs';
+import { foldSearchText, searchWords, translateCatalogTerms } from './query-language.mjs';
 import { releasePictureComparisonText, releaseSampleCoverage, traceReleaseMedia } from './release-trail.mjs';
 import { readReportMediaReferences, recordedAcrossPosts, traceReportMediaModels } from './report-media-models.mjs';
 import { exampleModelFacts, exampleVersionLimit, unlinkedUseLabel, verifiedExampleSetup } from './gallery-setup.mjs';
@@ -18,6 +19,8 @@ import { creatorBrief, creatorEdges, creatorReportSources, publicWorkSources, re
 import { exampleComparisonSources, examplePairIds, exampleSide, exampleVersionUse, readExampleComparison } from './example-comparison.mjs';
 import { maximumStorySources, readStoryProject, storyInput, storySources, storyStages } from './story-research.mjs';
 import { reportSourceFailure } from './report-recovery.mjs';
+import { readExampleMedia, readGalleryPage } from './gallery.mjs';
+import { parseSearchBrief } from './search-brief.mjs';
 
 export const reportSources = {
   models: 'Models', gallery: 'Gallery images', collections: 'Collections', articles: 'Articles',
@@ -29,6 +32,7 @@ export const reportSources = {
   ownedModels: 'My published models',
 };
 export const reportTypes = {
+  brief: { title: 'Search brief', sources: ['models', 'articles', 'gallery'], fixed: true, automatic: true },
   style: { title: 'Find a look', sources: ['models', 'gallery', 'collections', 'articles'] },
   trace: { title: 'Trace an example', sources: ['gallery', 'models', 'posts', 'articles'] },
   examplePair: { title: 'Compare two examples', sources: exampleComparisonSources, fixed: true },
@@ -211,6 +215,148 @@ function modelExampleCards(candidates) {
     });
   }
   return [...cards.values()];
+}
+
+function briefPreviewCandidates(candidates, origin) {
+  return candidates.slice(0, 3).map(candidate => ({
+    candidate, images: (candidate.examples ?? []).filter(image => numericId(image.id) && image.preview && !image.video && !image.audio &&
+      image.link === new URL('/images/' + image.id, origin).href).slice(0, 2),
+  }));
+}
+
+async function briefExamples(context, brief, modelResult, discoverSource, options) {
+  const candidates = briefPreviewCandidates(modelResult?.candidates ?? [], context.origin);
+  const flows = [];
+  const missing = candidates.filter(item => !item.images.length);
+  const pages = await Promise.allSettled(missing.map(({ candidate }) => readGalleryPage(context,
+    { modelVersionId: candidate.id, type: 'image', tags: [], sort: 'Most Reactions' }, { ...options, limit: 2 })));
+  options.signal?.throwIfAborted();
+  for (const [index, page] of pages.entries()) {
+    if (page.status === 'fulfilled') missing[index].images = page.value.items.filter(image => image.preview);
+    else flows.push({ label: 'Release images', status: page.reason?.status ?? null });
+  }
+  const previews = candidates.filter(item => item.images.length);
+  if (!previews.length) {
+    const related = await discoverSource(context, { scope: 'gallery', query: brief.subject }, options);
+    return { ...related, flows: [...flows, ...related.flows], briefGallery: true };
+  }
+  let checked = new Map();
+  try {
+    const ids = [...new Set(previews.flatMap(({ images }) => images.map(image => image.id)))];
+    const evidence = await readExampleMedia(context, ids, { ...options, appearance: brief.appearance });
+    checked = new Map(evidence.items.filter(item => !item.video && !item.audio).map(item => [item.link, item]));
+    if (evidence.partial) flows.push({ label: 'Published example settings', status: evidence.throttled ? 429 : null });
+  } catch (error) {
+    options.signal?.throwIfAborted();
+    flows.push({ label: 'Published example settings', status: error.status ?? null });
+  }
+  const pictures = previews.map(({ candidate, images }) => {
+    function facts(image) {
+      const exact = checked.get(image.link);
+      return { image, exact, recorded: Boolean((exact?.recorded ?? image.recorded)?.includes(candidate.id)),
+        promptMatch: exact?.promptMentionsLook === true };
+    }
+    const [{ image, exact, recorded, promptMatch }] = images.map(facts).sort((a, b) =>
+      Number(b.recorded) - Number(a.recorded) || Number(b.promptMatch) - Number(a.promptMatch));
+    const setup = exact?.publishedSetup;
+    return {
+      ...image, preview: exact?.preview ?? image.preview, title: 'Example for ' + candidate.model,
+      source: candidate.link, sourceTitle: candidate.model, tags: [],
+      associated: [...new Set([candidate.id, ...(exact?.associated ?? image.associated ?? [])])],
+      ...(exact && { recorded: exact.recorded }),
+      briefVersion: candidate.id, briefBasis: recorded ? 'recorded' : 'catalog', briefPromptMatch: promptMatch,
+      ...(setup && { briefSetup: { settings: setup.settings.slice(0, 7), runtime: setup.runtime,
+        dependencies: setup.recorded.filter(row => row.versionId !== candidate.id).map(row => row.versionId).slice(0, 8),
+        weights: setup.recorded.find(row => row.versionId === candidate.id)?.weights ?? [],
+        incomplete: setup.limited || Boolean(setup.unlinked?.length) } }),
+    };
+  });
+  return { scope: 'gallery', candidates: [], related: { gallery: pictures }, flows, traced: true };
+}
+
+function setupArticle(card, brief, allowGeneral) {
+  const title = foldSearchText(card.title);
+  const content = foldSearchText([card.title, card.summary, card.description].filter(Boolean).join(' '));
+  if (brief.tool && !content.includes(foldSearchText(brief.tool))) return null;
+  const topic = searchWords(translateCatalogTerms(brief.subject)?.focus ?? brief.subject).filter(word => word.length >= 3);
+  const specific = Boolean(topic.length && topic.every(word => content.includes(word)));
+  const setup = /\b(?:install(?:ation|ing)?|setup|set up|getting started|quickstart|requirements?|dependencies|configuration|how to load)\b/u;
+  if (specific && setup.test(content)) return { ...card, briefGeneral: false };
+  if ((allowGeneral || brief.tool) && setup.test(title) && (brief.tool || /\b(?:models?|loras?|checkpoints?|comfyui|civitai|forge)\b/u.test(title))) {
+    return { ...card, briefGeneral: true };
+  }
+  return null;
+}
+
+async function briefGuides(context, brief, discoverSource, options) {
+  const topics = [...new Set([brief.subject + ' ' + (brief.tool || 'setup'),
+    brief.tool ? brief.tool + ' tutorial' : brief.subject + ' guide', ...(!brief.tool ? ['install models'] : [])])];
+  const flows = [];
+  for (const [index, query] of topics.entries()) {
+    const result = await discoverSource(context, { scope: 'articles', query }, options);
+    options.signal?.throwIfAborted();
+    flows.push(...result.flows);
+    const cards = (result.related.articles ?? []).map(card => setupArticle(card, brief, index === topics.length - 1))
+      .filter(Boolean).sort((a, b) => Number(a.briefGeneral) - Number(b.briefGeneral)).slice(0, 3);
+    if (!cards.length && !reportSourceFailure(result)) continue;
+    let passages = [];
+    if (cards.length) {
+      const articles = await readArticlePassageSources(context, cards.slice(0, 2), {}, options);
+      passages = rankArticlePassages(articles.sources, 'requirements prerequisites install dependencies setup').slice(0, 2);
+      if (articles.paused) flows.push({ label: 'Guide prerequisites', status: 429 });
+    }
+    return { ...result, flows, related: { articles: cards }, briefPassages: passages };
+  }
+  return { scope: 'articles', candidates: [], related: { articles: [] }, flows, briefPassages: [] };
+}
+
+async function discoverBriefReport(context, brief, filters, { discoverSource, fetcher, signal, preferences, onCheckpoint, onPhase,
+  briefSource = (_viewer, _identity, _options, read) => read() }) {
+  const settings = { ...reportTypes.brief, type: 'brief', sources: brief.sources };
+  const target = { kind: 'text', value: filters.query };
+  const modelFilters = Object.fromEntries(modelFields.filter(key => filters[key]).map(key => [key, filters[key]]));
+  const options = { signal, fetcher };
+  const rows = new Map();
+  function snapshot() {
+    const current = [...rows.values()];
+    const result = assemble(context, settings, target, brief.subject, filters, current);
+    const models = result.candidates.slice(0, 3);
+    const examples = rows.get('gallery')?.result;
+    const guide = rows.get('articles')?.result;
+    result.report.brief = {
+      subject: brief.subject, appearance: brief.appearance, tool: brief.tool, examples: brief.examples, guide: brief.guide,
+      galleryLeads: Boolean(examples?.briefGallery && examples.related.gallery?.length),
+      matches: models.map(candidate => ({
+        versionId: candidate.id, title: [candidate.model, candidate.version].filter(Boolean).join(' · '), link: candidate.link,
+        family: candidate.base, type: candidate.type, download: modelDownloadLabel(candidate),
+        picture: examples?.related.gallery?.find(item => item.briefVersion === candidate.id) ?? null,
+      })),
+      guides: (guide?.related.articles ?? []).slice(0, 2).map(card => ({
+        title: card.title, link: card.link, preview: card.preview, general: card.briefGeneral,
+        passage: guide.briefPassages?.find(item => item.articleLink === card.link),
+      })),
+    };
+    return result;
+  }
+  async function read(scope, identity, operation) {
+    const [row] = await checkReportSources([scope], () => briefSource(context, { scope, ...identity }, options, operation),
+      context.origin, signal);
+    rows.set(scope, row);
+    onCheckpoint?.(snapshot);
+    return row.result;
+  }
+  onPhase('Checking model releases and requested sources.');
+  const models = read('models', { subject: brief.subject }, () => discoverSource(context,
+    { ...modelFilters, scope: 'models', query: brief.subject }, { ...options, preferences, catalogOnly: true }));
+  const articles = brief.guide && read('articles', { subject: brief.subject, tool: brief.tool },
+    () => briefGuides(context, brief, discoverSource, options));
+  const pictures = brief.examples && models.then(result => {
+    signal?.throwIfAborted();
+    const versions = (result?.candidates ?? []).slice(0, 3).map(item => item.id);
+    return read('gallery', { versions }, () => briefExamples(context, brief, result, discoverSource, options));
+  });
+  await Promise.all([models, articles, pictures]);
+  return snapshot();
 }
 
 async function discoverPortfolio(context, settings, filters, target, { signal, fetcher, onPhase, discoverSource }) {
@@ -595,13 +741,18 @@ async function discoverReleaseReport(context, settings, filters, brief, { signal
 
 export async function discoverReport(context, filters, {
   signal, fetcher, onPhase = () => {}, onRanked, onCheckpoint, discoverSource = discover, followLinks = true, preferences,
-  recordedReferences, editPairs, recordedSource = readRecordedVersions,
+  recordedReferences, editPairs, recordedSource = readRecordedVersions, briefSource,
 } = {}) {
   if (!SITE_ORIGINS.includes(context.origin)) throw new TypeError('Use a Civitai host for the report.');
   const pairKind = editPairs?.[0]?.kind;
   const pictureComparison = pairKind === 'pictures';
   const sidecarComparison = pairKind === 'sidecars';
   const brief = sidecarComparison ? '' : catalogSearchText(filters.query);
+  if (filters.reportType === 'brief') {
+    const plan = parseSearchBrief(brief);
+    if (!plan || recordedReferences || editPairs) throw new Error('Describe the model you want and ask for examples or a setup guide.');
+    return discoverBriefReport(context, plan, filters, { discoverSource, fetcher, signal, preferences, onCheckpoint, onPhase, briefSource });
+  }
   const references = editPairs ? editPairs.flatMap(({ original, draft, kind }) => [original,
     kind === 'pictures' || kind === 'sidecars' ? draft : { source: studioEditSession, references: [...draft.references, ...draft.removed] }]) : recordedReferences;
   const upgrade = references ? null : upgradeForSearch(filters);

@@ -1,10 +1,11 @@
-import { SITE_ORIGINS, text, visibleRating } from './catalog.mjs';
+import { mediaUrl, SITE_ORIGINS, text, visibleRating } from './catalog.mjs';
 import { appEstimateBody, LIVE_QUOTE_MAX_AGE_MS, quotePrice } from './quotes.mjs';
 import { isWorkflowId, WORKFLOW_REQUEST_TIMEOUT_MS } from './workflow-client.mjs';
 import { researchMatches } from './research-matches.mjs';
 import { aiServiceLink, aiServiceReference } from './ai-services.mjs';
 import { findOriginalWorkflow, isRecoveryStep, markWorkflowBody, workflowRecoveryConflict, workflowRecoveryStep } from './workflow-recovery.mjs';
 import { isSceneTranscript, sceneTranscriptEvidence } from './workflow-transcripts.mjs';
+import { checkStudyBudget, projectBuzzLimit, studyReference, trialLabel } from './project-budget.mjs';
 
 // The App bridge retains an idempotency claim for ten minutes. Leave time
 // for the status check and in-flight request before that claim can expire.
@@ -20,7 +21,7 @@ const quoteRefusals = new Map([
 const boundedToken = /^[a-z\d_-]{1,64}$/iu;
 const bodyHash = /^[a-f\d]{64}$/u;
 const supportedSteps = ['chatCompletion', 'transcription', 'audioCaptioning', 'audioClassification', 'composeMedia',
-  'multimodalEmbedding', 'videoFrameExtraction', 'mediaCaptioning'];
+  'multimodalEmbedding', 'videoFrameExtraction', 'mediaCaptioning', 'imageGen'];
 const evidenceSteps = new Set(['chatCompletion', 'transcription', 'audioCaptioning', 'audioClassification', 'mediaCaptioning']);
 const undeliveredStates = new Set(['failed', 'canceled', 'expired']);
 const snapshotOutputs = value => (Array.isArray(value) ? value.flatMap(item => typeof item === 'string' ? [text(item, 8000)] : []) : [])
@@ -67,11 +68,19 @@ function normalizeSimilarity(value, steps, sources) {
     ...(value.previewBasis === 'posters' && { previewBasis: 'posters' }) } : null;
 }
 
-function stepRecord({ name, $type, sourceLink, purpose, seconds }, sources) {
+function stepRecord({ name, $type, sourceLink, purpose, seconds, trial }, sources) {
   const label = text(purpose, 100);
+  const image = $type === 'imageGen' && trialLabel(trial);
   return { name, $type, ...(sources.some(item => item.link === sourceLink) && { sourceLink,
     ...(label && { purpose: label }),
-    ...(Number.isFinite(seconds) && seconds >= 0 && seconds < 240 && { seconds }) }) };
+    ...(Number.isFinite(seconds) && seconds >= 0 && seconds < 240 && { seconds }),
+    ...(image && { trial: image }) }) };
+}
+
+function shotReference(value, sources) {
+  const source = sources.find(item => item.link === value?.link);
+  if (!source || !/^\/images\/[1-9]\d{0,14}$/u.test(new URL(source.link).pathname)) return null;
+  return { link: source.link, ...(Number.isFinite(value.seconds) && value.seconds >= 0 && value.seconds < 240 && { seconds: value.seconds }) };
 }
 
 function savedPrice(value, createdAt) {
@@ -98,6 +107,8 @@ function normalizeRun(value, origin) {
     .filter(row => boundedToken.test(row?.name ?? '') && supportedSteps.includes(row.$type))
     .map(row => stepRecord(row, sources));
   const similarity = normalizeSimilarity(value.similarity, steps, sources);
+  const study = studyReference(value.study);
+  const shot = shotReference(value.shot, sources);
   return {
     schema: 1, origin, operationId: value.operationId, bodyHash: value.bodyHash, createdAt: value.createdAt,
     status: value.status === 'submitting' ? 'unknown' : value.status, workflowId: value.workflowId,
@@ -106,7 +117,8 @@ function normalizeRun(value, origin) {
     ...(value.workflowId && receipt && { receipt: { ...receipt, ...(providerStates.has(value.receipt.status) && { status: value.receipt.status }) } }),
     ...(retryQuote && { retryQuote }), ...(refusalPrice && { refusalPrice }),
     ...(submissionUntil && { submissionUntil }),
-    sources, steps, ...(similarity && { similarity }),
+    sources, steps, ...(similarity && { similarity }), ...(study && { study }), ...(shot && { shot }),
+    ...(value.projectCostLimited === true && { projectCostLimited: true }),
     ...(steps.length && isRecoveryStep(value.recoveryStep) && { recoveryStep: value.recoveryStep }),
   };
 }
@@ -211,6 +223,16 @@ function linesFor(step) {
   return [];
 }
 
+function providerResultImage(value) {
+  if (typeof value !== 'string' || value.length > 4_096) return null;
+  const url = URL.parse(value);
+  if (!url || url.username || url.password || url.hash) return null;
+  if (url.origin === 'https://orchestration-new.civitai.com' &&
+      url.searchParams.has('sig') && url.searchParams.has('exp') &&
+      /^\/v2\/consumer\/blobs\/[a-z\d_.-]+\.(?:jpg|jpeg|png|webp)$/iu.test(url.pathname)) return url.href;
+  return mediaUrl(value);
+}
+
 function acceptStep(reported, previous, registered, defaultStatus) {
   if (!reported || reported.$type !== registered.$type || !providerStates.has(reported.status)) {
     return previous ?? { ...registered, status: defaultStatus, lines: [] };
@@ -228,7 +250,10 @@ function acceptStep(reported, previous, registered, defaultStatus) {
       ...(scope && { transcriptScope: scope }) };
   }
   const lines = linesFor(reported);
-  return { ...registered, status: reported.status, lines: lines.length ? lines : previous?.lines ?? [] };
+  const frame = registered.$type === 'videoFrameExtraction' && registered.purpose === 'Source frame';
+  const image = (registered.trial || frame) && reported.status === 'succeeded' ?
+    providerResultImage(reported.imageUrls?.[0] ?? (frame && reported.output?.frames?.[0]?.url)) : null;
+  return { ...registered, status: reported.status, lines: lines.length ? lines : previous?.lines ?? [], ...(image && { image }) };
 }
 
 export function researchOutput(snapshot, run, previous = { steps: [], cost: null }) {
@@ -266,7 +291,8 @@ export function workflowDelivery(run, snapshot) {
   const items = [];
   const unnamedChats = [];
   for (const step of run.steps) {
-    if (!evidenceSteps.has(step.$type)) continue;
+    const image = Boolean(step.trial || step.$type === 'videoFrameExtraction' && step.purpose === 'Source frame');
+    if (!evidenceSteps.has(step.$type) && !image) continue;
     const match = observed.get(step.name);
     const result = match?.$type === step.$type ? match : undefined;
     let state = missing(result?.status);
@@ -276,7 +302,7 @@ export function workflowDelivery(run, snapshot) {
       else if (result.transcriptScope === 'empty-window') state = 'no-words-in-window';
       else if (result.transcriptScope === 'repetitive') state = 'repetitive';
       else if (result.transcriptScope === 'clip' && isSceneTranscript(step)) state = 'full-clip-only';
-      else if (result.lines.length) state = 'received';
+      else if (result.lines.length || image && result.image) state = 'received';
       else if (step.$type === 'chatCompletion') unnamedChats.push(step.name);
     }
     if (state === 'waiting' && step.$type === 'chatCompletion' && snapshot?.withheld) state = 'unconfirmed';
@@ -329,10 +355,13 @@ export function historyResearchOutput(snapshot, run) {
 
 async function planBody(plan, recoveryStep) {
   const original = appEstimateBody(plan);
+  const study = studyReference(plan.study);
+  if (plan.study && (!study || JSON.stringify(original).includes('"$ref"'))) throw new Error('A study needs fixed inputs and a valid stage.');
   const names = new Set();
   for (const step of original.steps) {
     if (!step || !boundedToken.test(step.name ?? '') || names.has(step.name) || !supportedSteps.includes(step.$type) ||
-        !step.input || typeof step.input !== 'object' || Array.isArray(step.input)) throw new Error('Choose a supported research workflow.');
+        !step.input || typeof step.input !== 'object' || Array.isArray(step.input) ||
+        step.$type === 'imageGen' && (!study || !trialLabel(plan.stepEvidence?.[step.name]?.trial))) throw new Error('Choose a supported research workflow.');
     names.add(step.name);
   }
   const body = recoveryStep ? markWorkflowBody(original, recoveryStep) : original;
@@ -552,6 +581,7 @@ export function createWorkflowSession({ client, journal, origin, browsingLevel, 
       const price = await estimate(body, signal);
       draft = { body, hash, price, title: text(plan.title, 180), expiresAt: now() + LIVE_QUOTE_MAX_AGE_MS,
         sources: checkedSources, similarity, operationId: id, recoveryStep,
+        study: studyReference(plan.study), shot: shotReference(plan.shot, checkedSources), scoped: /^project-setup-|^shot-/u.test(plan.id),
         steps: steps.map(({ name, $type }) => stepRecord({ ...plan.stepEvidence?.[name], name, $type }, checkedSources)),
         previous: continueRun ? normalizeRun(run, origin) : undefined };
     }),
@@ -592,6 +622,12 @@ export function createWorkflowSession({ client, journal, origin, browsingLevel, 
           expiresAt: Math.min(checkedAt + LIVE_QUOTE_MAX_AGE_MS, approved.retry ? retryDeadline() : Infinity) };
         return;
       }
+      const study = approved.retry ? run.study : approved.study;
+      const projectCostLimited = Boolean(study || (approved.retry ? run.projectCostLimited : approved.scoped));
+      if (projectCostLimited && (price.total > projectBuzzLimit || price.authorFee === null)) {
+        throw new Error('This option needs an itemized estimate within 100 Buzz.');
+      }
+      if (study) await checkStudyBudget(study, journal, price.total, { signal, retryOperation: approved.retry });
       busy = 'submitting';
       const submissionUntil = approved.expiresAt + WORKFLOW_REQUEST_TIMEOUT_MS;
       if (approved.retry) {
@@ -611,7 +647,9 @@ export function createWorkflowSession({ client, journal, origin, browsingLevel, 
         title: approved.title, quote: approved.price, sources: approved.sources,
         steps: approved.steps, submissionUntil,
         ...(approved.recoveryStep && { recoveryStep: approved.recoveryStep }),
-        ...(approved.similarity && { similarity: approved.similarity }),
+        ...(approved.similarity && { similarity: approved.similarity }), ...(approved.study && { study: approved.study }),
+        ...(approved.shot && { shot: approved.shot }),
+        ...(projectCostLimited && { projectCostLimited: true }),
         ...(visibleRating(browsingLevel, 63) && { browsingLevel }),
         ...(approved.previous && { previous: approved.previous }),
       };
