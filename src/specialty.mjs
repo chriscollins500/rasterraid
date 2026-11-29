@@ -1,11 +1,11 @@
 import {
   CATALOG, catalogRead, listItems, numericId, previewUrl, siteSearch, text, visibleRating,
 } from './catalog.mjs';
-import { hydratePosts } from './community.mjs';
+import { discoverAssetReferences, hydratePosts } from './community.mjs';
 import { filterOptions } from './filter-options.mjs';
-import { discoverGallery, prepareGallery, readGalleryPage } from './gallery.mjs';
+import { discoverGallery, prepareGallery, readGalleryPage, tagRecord } from './gallery.mjs';
 import { foldSearchText, translateCatalogTerms } from './query-language.mjs';
-import { NATIVE_COLLECTIONS_INDEX } from './runtime-config.mjs';
+import { NATIVE_COLLECTIONS_INDEX, NATIVE_MODELS_INDEX } from './runtime-config.mjs';
 import { collectionResult } from './site-results.mjs';
 
 const audioFamilyPattern = /\b(?:audio|music|sonilo|ace[- ]step|musicgen)\b/iu;
@@ -164,13 +164,21 @@ export async function discoverAudio(context, target, filters, options, { rankVer
   return result;
 }
 
+export function isAssetFeedNavigation(url) {
+  return url.pathname === '/3d-models' && !url.hash && [...url.searchParams].every(([key, value]) =>
+    url.searchParams.getAll(key).length === 1 && (key === 'animated' ? value === 'true'
+      : key === 'tags' && /^[1-9]\d{0,9}$/u.test(value) && Number(value) <= 2_147_483_647));
+}
+
+const assetTagName = value => foldSearchText(text(value, 80)).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
 export async function discover3D(context, target, options) {
   const { origin, hosted } = context;
   const ceiling = hosted ? context.browsingLevel ?? 1 : 31;
-  const nativeLink = new URL('/3d-models' + (target.kind === 'asset3d' ? '/' + target.id : ''), origin).href;
+  const nativeLink = new URL('/3d-models' + (target.kind === 'asset3d' ? '/' + target.id : ''), origin);
   const flows = [];
   const result = {
-    target, scope: 'assets3d', nativeLink, related: { assets3d: [] }, reference: null, candidates: [],
+    target, scope: 'assets3d', nativeLink: nativeLink.href, related: { assets3d: [] }, reference: null, candidates: [],
     shortlisted: [], guides: [], flows, alternateQueries: [], baseline: [], combined: [],
   };
   if (target.kind === 'asset3d') return result;
@@ -201,18 +209,27 @@ export async function discover3D(context, target, options) {
   if (target.kind !== 'text' && target.kind !== 'tag') return result;
   const input = text(target.value, 100);
   const broad = !input || /^(?:3[- ]?d(?: (?:assets|models|collections))?)$/iu.test(input);
-  const [site, native] = await Promise.all([
+  const focus = translateCatalogTerms(input)?.focus ?? input;
+  const tagName = assetTagName(focus.replace(/^(?:3d (?:assets? |models? )?|(?:assets?|models?) )|(?: 3d)? (?:assets?|models?)$| 3d$/giu, ''));
+  const tagNames = !broad && /^[\p{L}\p{N}][\p{L}\p{N} ]{1,39}$/u.test(tagName) ? [tagName] : [];
+  if (/^[a-z]{3,}s$/u.test(tagName) && !/(?:ss|us|is|es)$/u.test(tagName)) tagNames.push(tagName.slice(0, -1));
+  const tagQueries = tagNames.map(name => ({
+    indexUid: NATIVE_MODELS_INDEX, q: '', limit: 4, attributesToRetrieve: ['tags'],
+    filter: ['tags.name = ' + JSON.stringify(name)],
+  }));
+  const [site, native, references] = await Promise.all([
     read('Site collections', async () => (await catalogRead(origin, CATALOG.collections, {
       query: broad ? '3D' : input, nsfw: true, limit: 24,
     }, options)).data),
-    read('Civitai’s typed collection search', async () => (await siteSearch(origin, [{
+    read('Civitai collection and tag index', () => siteSearch(origin, [{
       indexUid: NATIVE_COLLECTIONS_INDEX, q: broad ? '' : input, limit: 20, filter: 'type = "Model3D"',
       ...(broad ? { sort: ['id:desc'] } : {}),
       attributesToRetrieve: ['id', 'name', 'type', 'read', 'nsfwLevel', 'metrics', 'image'],
-    }], options))[0].hits),
+    }, ...tagQueries], options)),
+    discoverAssetReferences(context, target, options),
   ]);
   const cards = new Map();
-  for (const hit of native ?? []) {
+  for (const hit of native?.[0].hits ?? []) {
     const levels = Array.isArray(hit?.nsfwLevel) ? hit.nsfwLevel : [hit?.nsfwLevel];
     if (!levels.length || !levels.every(level => visibleRating(level, ceiling))) continue;
     const card = typedCollection({
@@ -225,6 +242,28 @@ export async function discover3D(context, target, options) {
     const card = typedCollection(entry);
     if (card) cards.set(entry.id, { ...card, preview: card.preview ?? cards.get(entry.id)?.preview });
   }
-  result.related.assets3d = [...cards.values()].slice(0, 16);
+  result.related.assets3d = [...references.related.assets3d, ...cards.values()].slice(0, 16);
+  result.flows.push(...references.flows);
+  for (const [index, name] of tagNames.entries()) {
+    const exactTags = new Map();
+    for (const hit of native?.[index + 1]?.hits ?? []) {
+      for (const value of Array.isArray(hit?.tags) ? hit.tags : []) {
+        const tag = tagRecord(value);
+        if (tag && tag.id <= 2_147_483_647 && assetTagName(tag.name) === name) exactTags.set(tag.id, tag.name);
+      }
+    }
+    if (exactTags.size === 1) {
+      const [[id, label]] = exactTags;
+      nativeLink.searchParams.set('tags', id);
+      result.nativeAssetTag = label;
+      break;
+    }
+    if (exactTags.size > 1) break;
+  }
+  result.nativeLink = nativeLink.href;
+  const animated = new URL(nativeLink);
+  animated.searchParams.set('animated', 'true');
+  result.nativeActions = [{ label: 'Animated models', link: animated.href }];
+  if (result.nativeAssetTag) result.nativeActions.push({ label: 'All 3D models', link: new URL('/3d-models', origin).href });
   return result;
 }

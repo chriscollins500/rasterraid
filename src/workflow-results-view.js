@@ -16,6 +16,8 @@ const labels = {
   visual_catalog_check: 'Catalog evidence', visual_clip_transcript: 'Clip transcript', visual_clip_music: 'Music description',
   scene_transcript: 'Full-clip transcript', scene_catalog_check: 'Linked Civitai records',
   transcript: 'Transcript', sound_transcript: 'Full-clip transcript', describe_sound: 'Music description',
+  check_setup: 'Setup findings', shot_poster: 'Published poster description', shot_words: 'Full-clip transcript',
+  shot_frame: 'Frame extraction', shot_cue_caption: 'Description at the source cue',
 };
 
 const transcriptNotes = {
@@ -49,6 +51,7 @@ function stepTitle(name, type, transcriptScope) {
   if (isSceneTranscript({ name, $type: type })) return transcriptScope === 'clip' ? 'Full-clip transcript' : sceneTranscriptLabel(name);
   if (type === 'composeMedia') return 'Soundtrack extraction';
   if (type === 'audioClassification') return 'Music, singing and speech estimates';
+  if (type === 'imageGen') return 'Matched still';
   if (Object.hasOwn(labels, name)) return labels[name];
   const picture = /^model_picture_(\d+)$/u.exec(name);
   if (picture) return 'Example picture ' + picture[1];
@@ -91,6 +94,57 @@ function analysisNote(note, lookup, context, onLookup, className) {
     row.append(typeof part === 'string' ? part : evidenceSource(part, context, onLookup));
   }
   return row;
+}
+
+function outputImage(image, alt, className) {
+  const picture = element('img', null, className);
+  picture.alt = alt;
+  picture.loading = 'lazy';
+  picture.referrerPolicy = 'no-referrer';
+  picture.addEventListener('error', () => {
+    picture.replaceWith(element('p', 'Preview unavailable. Check the run again to refresh the image link.', 'quote-note'));
+  }, { once: true });
+  picture.src = image;
+  return picture;
+}
+
+function comparisonBoard(run, trials, context, onLookup) {
+  const board = element('section', null, 'workflow-step project-comparison');
+  board.append(element('h3', 'Compare the stills'), element('p', 'Compare the pictures within each seed, then reveal their model setups.'));
+  const labels = element('details');
+  labels.append(element('summary', 'Reveal setup labels'));
+  const keys = element('ul');
+  const bySeed = new Map();
+  for (const trial of trials) {
+    const group = bySeed.get(trial.trial.seed) ?? [];
+    group.push(trial);
+    bySeed.set(trial.trial.seed, group);
+  }
+  const order = [...(run.operationId ?? run.bodyHash ?? run.title)].reduce((accumulator, character) =>
+    (Math.imul(accumulator, 31) + character.charCodeAt(0)) >>> 0, 0);
+  for (const [seed, rows] of bySeed) {
+    const grid = element('div', null, 'trial-grid');
+    const offset = (order + seed) % rows.length;
+    const arranged = [...rows.slice(offset), ...rows.slice(0, offset)];
+    if ((order + seed) % 2) arranged.reverse();
+    arranged.forEach((row, index) => {
+      const label = 'Option ' + String.fromCharCode(65 + index);
+      const tile = element('figure', null, 'trial-tile');
+      if (row.image) tile.append(outputImage(row.image, label + ' at seed ' + seed, 'trial-image'));
+      else tile.append(element('p', row.status === 'succeeded' ? 'Preview unavailable' : workflowStatusLabel(row.status), 'trial-placeholder'));
+      tile.append(element('figcaption', label));
+      grid.append(tile);
+      const note = element('li');
+      const source = run.sources.find(item => item.link === row.sourceLink);
+      note.append('Seed ' + seed + ' · ' + label + ' · ', source ?
+        evidenceSource({ ...source, title: row.trial.treatment }, context, onLookup) : row.trial.treatment);
+      keys.append(note);
+    });
+    board.append(element('h4', 'Seed ' + seed), grid);
+  }
+  labels.append(keys);
+  board.append(labels);
+  return board;
 }
 
 export function workflowReceiptLines(run, simulated = false) {
@@ -139,7 +193,9 @@ export function workflowResultElements(run, snapshot, { context, simulated, onLo
     }
     children.push(section);
   }
-  for (const step of snapshot.steps) {
+  const trials = snapshot.steps.filter(step => step.trial);
+  if (trials.length) children.push(comparisonBoard(run, trials, context, onLookup));
+  for (const step of snapshot.steps.filter(item => !item.trial)) {
     const group = element('section', null, 'workflow-step');
     group.append(element('h3', stepTitle(step.name, step.$type, step.transcriptScope)), element('p', workflowStatusLabel(step.status), 'workflow-step-status'));
     const source = run.sources.find(item => item.link === step.sourceLink);
@@ -151,6 +207,7 @@ export function workflowResultElements(run, snapshot, { context, simulated, onLo
       group.append(row);
     }
     if (Object.hasOwn(transcriptNotes, step.transcriptScope)) group.append(element('p', transcriptNotes[step.transcriptScope]));
+    if (step.image) group.append(outputImage(step.image, 'Extracted frame near ' + step.seconds + ' seconds', 'project-result-frame'));
     for (const line of step.lines) group.append(step.$type === 'transcription' ? element('p', line) : analysisNote(line, lookup, context, onLookup));
     children.push(group);
   }
@@ -223,6 +280,8 @@ export function workflowReportMarkdown(records, { simulated = false } = {}) {
       ...(checked.group ? [checked.group] : []), ...checked.gaps.map(gap => '- ' + plain(gap)));
     for (const step of snapshot.steps) {
       result.push('', '### ' + stepTitle(step.name, step.$type, step.transcriptScope), workflowStatusLabel(step.status));
+      if (step.trial) result.push('Seed ' + step.trial.seed + ' · ' + plain(step.trial.treatment));
+      if (step.image) result.push('Preview available in Deep Search history while Civitai retains it.');
       const source = run.sources.find(item => item.link === step.sourceLink);
       if (source) result.push('[' + plain(source.title) + '](<' + source.link + '>)' +
         (step.purpose ? ' · ' + plain(step.purpose) : '') +

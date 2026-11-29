@@ -4,6 +4,7 @@ import { catalogOrder } from './catalog-orders.mjs';
 import { catalogPause } from './catalog.mjs';
 import { runHostProbe, HOST_PROBES } from './probe.mjs';
 import { discover, hashLookupNote, readModelPage, readRecordedVersions } from './search.mjs';
+import { resolveSearchAction } from './search-intent.mjs';
 import { showModelHandoff } from './model-handoff.js';
 import { configureFilterReview } from './filter-review.js';
 import { catalogSearchText, civitaiDownloadReference, downloadReferenceNote, modelChoiceFields, modelDownloadFilter, modelFilterValues } from './model-access.mjs';
@@ -27,6 +28,7 @@ import { appWorkflowJournal, localWorkflowJournal } from './workflow-journal.mjs
 import { installWorkflowRun } from './workflow-view.js';
 import { configureWorkflowHistory } from './workflow-history-view.js';
 import { configureWorkspace } from './workspace-view.js';
+import { configureProjectTools } from './project-tools-view.js';
 import { configurePublishedWorkflow } from './published-workflow-view.js';
 import { configurePreferences } from './preference-view.js';
 import { personalMediaOrder } from './preferences.mjs';
@@ -101,7 +103,7 @@ const galleryActions = byId('gallery-actions');
 const libraryActions = byId('library-actions');
 const libraryButtons = byId('library-buttons');
 const libraryStatus = byId('library-status');
-const catalogHandoffs = ['crucibles', 'leaderboards', 'services', 'marketplace', 'auctions', 'prizes', 'apps', ...directoryScopes, ...socialScopes, ...libraryScopes];
+const catalogHandoffs = ['assets3d', 'challenges', 'crucibles', 'leaderboards', 'services', 'marketplace', 'auctions', 'prizes', 'apps', ...directoryScopes, ...socialScopes, ...libraryScopes];
 const developerPreview = /^dev-[a-f\d]{16}\.civit\.ai$/u.test(location.hostname);
 const publishedApp = location.origin === 'https://rasterraid.civit.ai';
 const mockPreview = window.parent === window && location.protocol === 'http:' &&
@@ -170,13 +172,16 @@ reportThisSearch.addEventListener('click', () => {
 
 returnToSearch.addEventListener('click', () => {
   if (returnToSearch.hidden || activeSearch) return;
-  const { state: original, toolsOpen } = searchTrail.pop();
+  const { state: original, toolsOpen, keepForm, previousRecovery } = searchTrail.pop();
   clearReportRecovery();
-  scope.value = original.filters.scope;
-  syncLibraryScope();
-  filterControls.restore(original.filters);
-  selectedMediaTag = isGalleryScope(original.filters.scope) ? tagRecord(original.filters.selectedMediaTag) ?? undefined : undefined;
-  upgradeDraft = upgradeForSearch(original.filters);
+  if (previousRecovery?.matches(context)) reportRecovery = previousRecovery;
+  if (!keepForm) {
+    scope.value = original.filters.scope;
+    syncLibraryScope();
+    filterControls.restore(original.filters);
+    selectedMediaTag = isGalleryScope(original.filters.scope) ? tagRecord(original.filters.selectedMediaTag) ?? undefined : undefined;
+    upgradeDraft = upgradeForSearch(original.filters);
+  }
   search = original;
   renderSearch(original.result, original.filters, original.context);
   resultTools.open = toolsOpen;
@@ -290,6 +295,7 @@ function clearSearchResults(current) {
   articlePassages.close();
   showResearchPrices();
   search = undefined;
+  projectTools.show(null);
   subjectComparison.show(null, current);
   galleryAppearance.clear();
   showClipSearches(null, {}, current);
@@ -443,7 +449,15 @@ function refreshScenes() {
 }
 function rerunSearch(filters, trigger = searchButton, savedSearch) {
   if (!context || activeSearch) return false;
-  const filtersChanged = filterReviewPanel.contains(trigger);
+  const filtersChanged = filterReviewPanel.contains(trigger) || Boolean(trigger.closest('.brief-requirements'));
+  if (filtersChanged && filters.reportType === 'brief' && search?.result.report?.brief &&
+      search.context === context && search.phase === 'complete') {
+    const branch = { state: search, title: resultsTitle.textContent, toolsOpen: resultTools.open,
+      filtersChanged: true, keepForm: true, previousRecovery: reportRecovery };
+    reportRecovery = createReportRecovery(context, filters, preferences.forSearch(context)) ?? undefined;
+    void executeSearch(reportRecovery?.filters ?? filters, { trigger, branch, savedSearch, recovery: reportRecovery });
+    return true;
+  }
   const branch = filtersChanged || [reportThisSearch, exploreGalleryRelease].includes(trigger) ? resultBranch(filters.scope) : undefined;
   if (branch && filtersChanged) branch.filtersChanged = true;
   selectedMediaTag = isGalleryScope(filters.scope) ? tagRecord(filters.selectedMediaTag) ?? undefined : undefined;
@@ -473,17 +487,30 @@ const preferences = configurePreferences(window, {
     preferences.paintResults();
   },
 });
-const workflowHistory = configureWorkflowHistory(document, { getContext: () => context, onLookup: startExample });
+const workflowHistory = configureWorkflowHistory(document, { getContext: () => context, onLookup: startExample,
+  onResult: (run, snapshot) => projectTools.collect(run, snapshot) });
 const articlePassages = configureArticlePassages(document, {
   getSearch: () => search,
   getContext: () => context,
   followGuide: link => followResult(link, 'report', undefined, 'guide'),
+});
+const projectTools = configureProjectTools(window, {
+  getContext: () => context,
+  getSearch: () => search,
+  getProfile: () => workspace.currentProfile(),
+  canRun: () => (publishedApp || mockPreview) && workflowRun?.availability() === 'ready',
+  onRun(plan) {
+    setResearchOpen(false);
+    workflowRun?.offer(plan, plan.sources);
+  },
+  openHistory: workflowHistory.open,
 });
 const workspace = configureWorkspace(window, {
   getContext: () => context,
   getSearch: () => search,
   openSearch: rerunSearch,
   openShortlist: openWorkspaceShortlist,
+  openProjectSetup: projectTools.openSetup,
   applyProfile(profile) {
     if (!context || activeSearch || !profile.baseModel) return;
     const prior = Object.fromEntries(new FormData(form));
@@ -525,6 +552,7 @@ watchHost(window, update => {
     showClipSearches(null, {}, update);
   }
   context = update;
+  projectTools.bind(update);
   if (search?.context !== update) {
     articlePassages.close();
     retryButton.hidden = true;
@@ -544,7 +572,7 @@ watchHost(window, update => {
       workflowRun?.dispose();
       workflowRun = owner ? installWorkflowRun(byId('workflow-session'), {
         context: update, client: appRunTransport(update, () => context), journal: appWorkflowJournal(update, () => context),
-        onLookup: startExample, onOpenHistory: workflowHistory.open, onAvailability: paintWorkflowOffers,
+        onLookup: startExample, onOpenHistory: workflowHistory.open, onAvailability: paintWorkflowOffers, onResult: projectTools.collect,
       }) : undefined;
       workflowOwner = owner;
       paintWorkflowOffers();
@@ -796,7 +824,7 @@ function renderSearch(result, filters, current, phase = 'complete') {
   const chosen = keepPicks ? previous.chosen : new Set(result.shortlisted.map(({ id }) => id));
   const catalogSelections = previous?.catalogSelections ?? new Map();
   search = { result, filters, groups, filter, context: current, chosen, picksEdited: Boolean(previous?.picksEdited || filters.workspaceShortlist),
-    catalogSelections, compareVisual: previous?.compareVisual, quotes: [], phase, catalogFailure };
+    catalogSelections, compareVisual: previous?.compareVisual, briefReference: previous?.briefReference, quotes: [], phase, catalogFailure };
   retryButton.hidden = true;
   if (!previous) resultTools.open = false;
   paintSearchPath();
@@ -853,7 +881,9 @@ function renderSearch(result, filters, current, phase = 'complete') {
     parts.push('This sort searches Civitai article titles. Choose Recommended to also search article text.');
   }
   if (resultScope === 'audio') parts.push('Play public audio and video examples from Civitai’s audio models.');
-  if (resultScope === 'assets3d' && result.target.kind !== 'asset3d') parts.push('Search public 3D collections here. Open individual assets and their interactive previews on Civitai.');
+  if (resultScope === 'assets3d' && result.target.kind !== 'asset3d') {
+    parts.push('Explore public collections and links from articles. Interactive models open on Civitai.');
+  }
   if (resultScope === 'storylines' && result.target.kind !== 'storyline') {
     parts.push('These story links come from public Civitai articles. Browse the native feed for more stories.');
   }
@@ -861,7 +891,7 @@ function renderSearch(result, filters, current, phase = 'complete') {
     parts.push(result.gallery.modelMatches ? 'Posts linked to matching model examples.' : 'Posts found through their published pictures and clips.');
   }
   if (resultScope === 'challenges' && result.nativeActions) {
-    parts.push('Find challenges linked in public articles. Open Civitai to browse by status or see winners.');
+    parts.push('Find challenge links and announcement excerpts here. Open Civitai for the full challenge search, rules, and entries.');
   }
   if (resultScope === 'crucibles' && result.nativeActions) {
     parts.push('Crucibles are head-to-head contests. Find contests linked in public articles, or browse the full feed on Civitai.');
@@ -981,6 +1011,20 @@ function renderSearch(result, filters, current, phase = 'complete') {
   renderReport(byId('report-overview'), result.report, current, startExample, {
     onCompareSetup: phase === 'complete' ? setup => workspace.openExampleCheck(current, setup) : undefined,
     graphicsMemory: result.report?.upgrade ? workspace.graphicsMemory() : null,
+    ...(result.report?.brief && phase !== 'loading' && {
+      onRetrySource: reportRecovery?.matches(current) ? (area, button) => retryReport(button, area) : undefined,
+      onRemoveRequirement: (field, button) => {
+        if (search?.result === result && search.context === context) rerunSearch({ ...filters, [field]: '' }, button);
+      },
+      onUseBriefReference: link => {
+        if (search?.result !== result || search.context !== context || activeSearch) return;
+        search.briefReference = link;
+        search.filter = 'all';
+        renderResultFilters();
+        renderResearch();
+        setResearchOpen(true);
+      },
+    }),
   });
   renderEarlierSearchSources(byId('search-retry-sources'), result.searchRetry, current);
   renderReportChanges(byId('report-changes'), result.searchComparison, current, checkpoint =>
@@ -1017,11 +1061,13 @@ function renderSearch(result, filters, current, phase = 'complete') {
       : gallery?.query || result.visualSearch ? 'Search visually on Civitai ↗' : 'Browse images on Civitai ↗',
     videos: result.target.scene || result.target.motion ? 'Browse related videos on Civitai ↗'
       : gallery?.query ? 'Search videos on Civitai ↗' : 'Browse videos on Civitai ↗',
-    assets3d: result.target.kind === 'asset3d' ? 'Open 3D asset on Civitai ↗' : 'Browse 3D models on Civitai ↗',
+    assets3d: result.target.kind === 'asset3d' ? 'Open 3D asset on Civitai ↗' : result.nativeAssetTag
+      ? 'Browse 3D models tagged “' + result.nativeAssetTag + '” ↗' : 'Browse 3D models on Civitai ↗',
     storylines: result.target.kind === 'storyline' ? 'Read on Civitai ↗' : 'Browse Storylines on Civitai ↗',
     posts: result.exactPost || result.target.kind === 'post' ? 'Open full post on Civitai ↗' : 'Browse Posts on Civitai ↗',
     bounties: result.target.kind === 'bounty' ? 'Open bounty on Civitai ↗' : 'Browse Bounties on Civitai ↗',
-    challenges: result.nativeActions ? 'Browse Challenges on Civitai ↗' : 'Open challenge on Civitai ↗',
+    challenges: result.nativeActions ? (result.target.value ? 'Search challenges on Civitai ↗' : 'Browse challenges on Civitai ↗')
+      : 'Open challenge on Civitai ↗',
     crucibles: result.target.kind === 'crucible' ? 'Open contest on Civitai ↗' : 'Browse Crucibles on Civitai ↗',
     leaderboards: result.target.kind === 'leaderboard' ? 'Open leaderboard on Civitai ↗' : 'Browse all leaderboards on Civitai ↗',
     services: result.target.kind === 'service' ? 'Open service on Civitai ↗' : result.target.kind === 'serviceShop'
@@ -1194,6 +1240,7 @@ function togglePick(id, fromSuggestions = false) {
 }
 
 function renderResearch() {
+  projectTools.show(search);
   activeQuote?.abort();
   activeQuote = undefined;
   workflowRun?.clearOffer();
@@ -1215,13 +1262,16 @@ function renderResearch() {
   const clipOffer = clipSearches.map(view => ({ view, report: view.reviewFor(search.result) })).find(({ report }) => report);
   const clip = clipOffer?.report;
   const local = clip ?? scenes ?? visual ?? sound ?? writtenScene;
-  const report = search.filter === 'all' || local ? selectedReport : null;
-  const reportPlans = report && !local ? reportResearchPlans(report) : null;
+  const report = search.filter === 'all' || local || selectedReport?.brief && search.filter === 'models' ? selectedReport : null;
+  const reportPlans = report && !local ? reportResearchPlans(report, {
+    versionIds: search.chosen, referenceLink: search.briefReference,
+  }) : null;
   const subjectOrder = subjectComparison.orderFor(search.result);
   const neighbors = report || local ? null : galleryCompositionResearch(search.result, search.context.origin, subjectOrder) ??
     gallerySimilarityResearch(search.result, search.context.origin, subjectOrder) ?? galleryCandidateResearch(search.result, search.context.origin, subjectOrder);
   const visualMode = Boolean(neighbors && search.compareVisual !== false);
-  const legacyMock = report || local || neighbors ? null : configureMock;
+  const mockCatalog = mockPreview && (search.result.scope === 'assets3d' || search.result.scope === 'challenges');
+  const legacyMock = report || local || neighbors || mockCatalog ? null : configureMock;
   const modelMode = Boolean(legacyMock || !report && !local && search.result.candidates.length && ['all', 'models'].includes(search.filter));
   const catalog = modelMode || report || local || visualMode ? null : catalogResearch(search.result, search.groups, search.filter, search.context.origin,
     search.catalogSelections.get(search.filter));
@@ -1298,6 +1348,25 @@ function renderResearch() {
       picks.append(settings);
     }
     picks.append(clear);
+  } else if (report?.brief) {
+    const comparisons = report.brief.matches.filter(item => search.chosen.has(item.versionId));
+    const list = element('ul', null, 'pick-list');
+    for (const item of comparisons) {
+      const row = element('li');
+      row.append(sourceLink(item.link, item.title, search.context));
+      list.append(row);
+    }
+    if (comparisons.length) picks.append(list);
+    const chosenPicture = report.brief.matches.find(item => item.picture?.link === search.briefReference)?.picture;
+    const written = [report.brief.subject, report.brief.appearance].filter(Boolean).join(' · ');
+    if (chosenPicture) {
+      const row = element('p', 'Look reference · ');
+      row.append(sourceLink(chosenPicture.link, chosenPicture.title, search.context));
+      const reset = element('button', 'Use my description', 'chip');
+      reset.type = 'button';
+      reset.addEventListener('click', () => { search.briefReference = undefined; renderResearch(); });
+      picks.append(row, reset);
+    } else if (comparisons.some(item => item.picture)) picks.append(element('p', 'Look reference · ' + written));
   } else if (report) {
     const sources = report.rails.filter(rail => rail.count).map(rail => rail.label);
     if (sources.length) picks.append(element('p', sources.join(' · ')));
@@ -1385,7 +1454,7 @@ function renderResearch() {
   const sources = visualMode ? neighbors.plans.at(-1).sources : local?.sources ?? report?.evidence ?? (modelMode ? picked.map(candidate => ({
     title: [candidate.model, candidate.version].filter(Boolean).join(' · '), link: candidate.link,
   })) : catalog.picks);
-  if (publishedApp || mockPreview && (report || local || neighbors)) for (const view of search.quotes) {
+  if (publishedApp || mockPreview && (report || local || neighbors || mockCatalog)) for (const view of search.quotes) {
     const button = element('button', mockPreview ? 'Try simulation' : 'Review run', 'chip workflow-offer');
     button.type = 'button';
     button.addEventListener('click', () => {
@@ -1788,13 +1857,18 @@ async function runSearch(submitter = searchButton, { restored, visualCrop, saved
     : traceSidecars ? visualReferences.pairedSidecars() : traceEdits ? visualReferences.pairedEdits() : undefined;
   syncLibraryScope();
   libraryRequest?.abort();
-  const filters = await filterControls.readFilters();
-  if (!filters || preparation !== searchPreparation || activeSearch || context.origin !== requested.origin || context.viewerUserId !== requested.viewerUserId ||
+  const enteredFilters = await filterControls.readFilters();
+  if (!enteredFilters || preparation !== searchPreparation || activeSearch || context.origin !== requested.origin || context.viewerUserId !== requested.viewerUserId ||
       (context.browsingLevel & requested.browsingLevel) !== requested.browsingLevel ||
       action && (originalScope !== scope.value || address !== query.value.trim()) ||
-      traceRecorded && (filters.scope !== 'report' || referenceVersion !== referenceRevision) ||
-      compose && (!isVisualGalleryScope(filters.scope) || briefVersion !== visualBriefRevision || !visualBrief.length)) return;
-  if (action?.reportType) Object.assign(filters, { scope: 'report', reportType: action.reportType, query: action.query });
+      traceRecorded && (enteredFilters.scope !== 'report' || referenceVersion !== referenceRevision) ||
+      compose && (!isVisualGalleryScope(enteredFilters.scope) || briefVersion !== visualBriefRevision || !visualBrief.length)) return;
+  const { filters, conflict } = resolveSearchAction(enteredFilters, action);
+  if (conflict) {
+    filterPanel.open = true;
+    searchStatus.textContent = 'Your request and selected filters disagree. Edit the search or change the filter.';
+    return;
+  }
   try {
     if (filters.query) filters.query = catalogSearchText(filters.query);
   } catch (error) {
@@ -1840,7 +1914,7 @@ async function runSearch(submitter = searchButton, { restored, visualCrop, saved
 }
 
 async function executeSearch(filters, { trigger, traceRecorded, compose, recordedReferences, editPairs, visualCrop, visualBrief, savedSearch,
-  recovery, continuing = false, branch }) {
+  recovery, continuing = false, retryScope, branch }) {
   const retrying = trigger === retryButton;
   const canRetry = !traceRecorded && !compose && !visualCrop && filters.scope !== 'report' &&
     filters.scope !== 'ownedModels' && !libraryScopes.includes(filters.scope);
@@ -1868,7 +1942,7 @@ async function executeSearch(filters, { trigger, traceRecorded, compose, recorde
   resultArea.setAttribute('aria-busy', 'true');
   searchStatus.textContent = continuing ? 'Continuing the previous report…' : retrying ? 'Retrying the previous search…' : 'Searching Civitai…';
   const fromResults = workbench.contains(trigger);
-  const attempt = recovery?.begin({ discoverSource: discover, recordedSource: readRecordedVersions });
+  const attempt = recovery?.begin({ discoverSource: discover, recordedSource: readRecordedVersions, retryScope });
   let checkpoint;
   let offerContinue = false;
   let checkingSaved = false;
@@ -1888,9 +1962,10 @@ async function executeSearch(filters, { trigger, traceRecorded, compose, recorde
       preferences: recovery ? recovery.preferences : preferences.forSearch(current),
       recordedReferences, editPairs,
       visualCrop, visualBrief,
-      ...(attempt && { discoverSource: attempt.discoverSource, recordedSource: attempt.recordedSource, onCheckpoint(snapshot) {
+      ...(attempt && { discoverSource: attempt.discoverSource, recordedSource: attempt.recordedSource, briefSource: attempt.briefSource,
+        onCheckpoint(snapshot) {
         checkpoint = snapshot;
-        if (signal.aborted || continuing || search?.filters === filters) return;
+        if (signal.aborted || continuing || search?.filters === filters && filters.reportType !== 'brief') return;
         const ready = snapshot();
         if (ready.report.evidence.length) showLoading(ready);
       } }),
@@ -1972,7 +2047,13 @@ async function executeSearch(filters, { trigger, traceRecorded, compose, recorde
       ? signal.reason.message : stopped ? 'Report paused.' : signal.aborted ? checkingSaved ? 'Stopped checking saved sources. The refreshed results are ready.' : 'Search cancelled.'
       : error.message || 'Search was interrupted. Try again.';
   } finally {
-    if (searchTrail.at(-1) === branch && branch?.state === search) searchTrail.pop();
+    if (searchTrail.at(-1) === branch && branch?.state === search) {
+      searchTrail.pop();
+      if (branch.previousRecovery?.matches(context)) {
+        clearReportRecovery();
+        reportRecovery = branch.previousRecovery;
+      }
+    }
     if (activeReferenceSearch === activeSearch) activeReferenceSearch = undefined;
     if (activeVisualBrief === activeSearch) activeVisualBrief = undefined;
     activeSearch = undefined;
@@ -2026,15 +2107,16 @@ retryButton.addEventListener('click', async () => {
   await executeSearch(prior.filters, { trigger: retryButton, savedSearch: prior.result.savedSearch });
 });
 
-continueButton.addEventListener('click', async () => {
+async function retryReport(control, retryScope) {
   const recovery = reportRecovery;
-  if (!recovery?.matches(context) || activeSearch || addingSearchPicture || continueButton.hasAttribute('aria-disabled')) return;
+  if (!recovery?.matches(context) || activeSearch || addingSearchPicture || control.hasAttribute('aria-disabled')) return;
+  if (retryScope && (!search?.result.report?.brief || !search.result.report.rails.some(rail => rail.scope === retryScope && rail.retryable))) return;
   const pause = catalogPause(context.origin);
   if (pause) {
     searchStatus.textContent = pause.message;
     return;
   }
-  const checked = await checkReplayFilters(continueButton, recovery.filters, () => recovery === reportRecovery && recovery.matches(context));
+  const checked = await checkReplayFilters(control, recovery.filters, () => recovery === reportRecovery && recovery.matches(context));
   if (!checked) return;
   if (checked.retired) {
     searchStatus.textContent = 'Civitai removed the filter “' + checked.retired + '”. Update your filters to run a new report.';
@@ -2042,8 +2124,9 @@ continueButton.addEventListener('click', async () => {
     clearReportRecovery();
     return;
   }
-  await executeSearch(recovery.filters, { trigger: continueButton, continuing: true, recovery, savedSearch: search?.result.savedSearch });
-});
+  await executeSearch(recovery.filters, { trigger: control, continuing: true, retryScope, recovery, savedSearch: search?.result.savedSearch });
+}
+continueButton.addEventListener('click', () => retryReport(continueButton));
 
 galleryMore.addEventListener('click', async () => {
   const current = search;
@@ -2259,7 +2342,7 @@ if (mockPreview) {
   const client = createWorkflowSimulationClient(location.origin);
   workflowRun = installWorkflowRun(byId('workflow-session'), {
     context, simulated: true, client, journal: localWorkflowJournal(window, context.origin),
-    onLookup: startExample, onOpenHistory: workflowHistory.open, onAvailability: paintWorkflowOffers,
+    onLookup: startExample, onOpenHistory: workflowHistory.open, onAvailability: paintWorkflowOffers, onResult: projectTools.collect,
   });
   workflowHistory.setSimulation(context, { list: client.list, poll: client.inspect }, localWorkflowJournal(window, context.origin));
   configureMock = installMockPanel(researchArea);

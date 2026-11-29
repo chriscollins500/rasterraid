@@ -17,9 +17,22 @@ export const articleCover = (article, ceiling) => article.coverImageWithheld ? n
 export const articleHeadingId = value =>
   typeof value === 'string' && /^[\p{L}\p{N}][\p{L}\p{N}\p{M}_.:!'()-]{0,139}$/u.test(value) ? value : null;
 
-export function* articleAnchors(content) {
-  for (const [, href, inner] of text(content, 80_000).matchAll(/<a(?=\s)[^>]*?\shref\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/giu)) {
-    yield { href: href.replace(/&amp;/gu, '&'), label: plainArticleText(inner, 130) };
+const blockBoundary = /<\/?(?:p|li|div|h[1-6]|blockquote|br)\b[^>]*>/iu;
+
+export function* articleAnchors(content, { withExcerpt = false } = {}) {
+  const html = text(content, 80_000);
+  for (const match of html.matchAll(/<a(?=\s)[^>]*?\shref\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/giu)) {
+    const [anchor, href, inner] = match;
+    const label = plainArticleText(inner, 130);
+    let excerpt;
+    if (withExcerpt) {
+      const end = match.index + anchor.length;
+      const before = html.slice(Math.max(0, match.index - 180), match.index).split(blockBoundary).at(-1);
+      const after = html.slice(end, end + 240).split(blockBoundary)[0];
+      excerpt = plainArticleText(before + ' ' + inner + ' ' + after, 230);
+      if (excerpt === label) excerpt = '';
+    }
+    yield { href: href.replace(/&amp;/gu, '&'), label, ...(withExcerpt && { excerpt }) };
   }
 }
 

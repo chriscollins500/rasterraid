@@ -1,4 +1,5 @@
 import { articleAnchors, articleCover, plainArticleText, publicArticle } from './article-sources.mjs';
+import { articleBlocks } from './article-passages.mjs';
 import { CATALOG, SITE_ORIGINS, catalogRead, listItems, numericId, text, visibleRating } from './catalog.mjs';
 import { prepareGallery, readGalleryPage } from './gallery.mjs';
 import { foldSearchText, translateCatalogTerms } from './query-language.mjs';
@@ -9,15 +10,34 @@ const stopWords = new Set(['a', 'an', 'and', 'by', 'find', 'for', 'i', 'me', 'of
 const terms = value => (foldSearchText(text(value, 180)).match(/[\p{L}\p{N}]+/gu) ?? []).filter(word => !stopWords.has(word));
 const browsingLevel = context => context.hosted ? context.browsingLevel ?? 1 : 31;
 const referenceRoutes = {
+  assets3d: /^(\/3d-models)\/([1-9]\d{0,9})(?:\/([a-z\d][a-z\d-]{0,125}))?\/?$/iu,
   storylines: /^(\/storylines)\/([1-9]\d{0,9})\/?$/u,
   challenges: /^(\/challenges(?:\/events)?)\/([1-9]\d{0,9})(?:\/([a-z\d][a-z\d-]{0,125}))?\/?$/iu,
   crucibles: /^(\/crucibles)\/([1-9]\d{0,9})(?:\/([a-z\d][a-z\d-]{0,125}))?\/?$/iu,
 };
 const referenceSeeds = {
+  assets3d: ['3D models', '3D assets'],
   storylines: ['storylines'],
   challenges: ['community challenge', 'challenge'],
   crucibles: ['crucible'],
 };
+const challengeStatuses = ['active', 'upcoming', 'completed'];
+const communityChallengeGuide = 32999;
+const challengeAnnouncementTopics = [
+  /\b(?:prizes?|rewards?|payouts?|premios?|récompenses?|répartition)\b|\d[\d,.]*%?\s*Buzz\b/iu,
+  /\b(?:timeline|deadlines?|dates?|starts?|ends?|opens?|closes?|horario|plazo|fecha|calendrier|échéance)\b/iu,
+  /\b(?:eligibility|entry requirements?|rules?|submi(?:t|ssion)|entries per|requisitos?|reglas?|règles?|participation)\b/iu,
+];
+const referenceWords = {
+  assets3d: new Set(['3d', 'assets', 'asset', 'model', 'models', 'collection', 'collections']),
+  challenges: new Set(['challenge', 'challenges', 'event', 'events']),
+};
+
+export function isChallengeFeedNavigation(url) {
+  return url.pathname === '/challenges' && !url.hash && [...url.searchParams].every(([key, value]) =>
+    url.searchParams.getAll(key).length === 1 && (key === 'status' ? challengeStatuses.includes(value)
+      : key === 'query' && value.length > 0 && value === text(value, 100)));
+}
 export const crucibleFilters = {
   status: { Active: 'Active', Pending: 'Upcoming', Completed: 'Completed' },
   contentType: { image: 'Image contests', video: 'Video contests' },
@@ -175,9 +195,23 @@ function referenceTarget(link, origin, scope) {
     if (scope === 'crucibles' && (url.origin !== origin || !crucibleReference(url.pathname))) return null;
     const matches = referenceRoutes[scope].exec(url.pathname);
     if (!matches || Number(matches[2]) > 2_147_483_647) return null;
+    if (referenceWords[scope] && /^(?:edit|reviews)$/iu.test(matches[3] ?? '')) return null;
     return { id: Number(matches[2]), path: matches[1].toLowerCase() + '/' + matches[2],
       slug: (matches[3] ?? '').replace(/-/gu, ' ') };
   } catch { return null; }
+}
+
+function challengeAnnouncement(article) {
+  const blocks = articleBlocks(article);
+  const evidence = challengeAnnouncementTopics.flatMap(topic => blocks.flatMap(({ value, section }, index) => {
+    if (topic.test(section?.title ?? '')) return [text(section.title + ' — ' + value, 250)];
+    if (!topic.test(value)) return [];
+    // Older articles render headings as ordinary blocks. Retain the next
+    // block when a short label has no details of its own.
+    const next = /^[\p{L}\p{M}\p{Zs}]+[.:]?$/u.test(value) && value.length <= 36 ? blocks[index + 1]?.value : '';
+    return [text(next ? value + ' — ' + next : value, 250)];
+  }).slice(0, 2));
+  return [...new Set(evidence)];
 }
 
 function articleReferences(article, context, scope) {
@@ -186,18 +220,26 @@ function articleReferences(article, context, scope) {
   const source = new URL('/articles/' + article.id, origin).href;
   const preview = articleCover(article, browsingLevel(context));
   const references = [];
-  for (const { href, label: name } of articleAnchors(article.content)) {
+  for (const { href, label: name, excerpt } of articleAnchors(article.content, { withExcerpt: Boolean(referenceWords[scope]) })) {
     const target = referenceTarget(href, origin, scope);
     if (!target) continue;
     const labelIsUrl = /^https?:\/\//iu.test(name);
     if (labelIsUrl && referenceTarget(name, origin, scope)?.path !== target.path) continue;
-    const category = scope === 'storylines' ? 'Storyline reference' : scope === 'crucibles' ? 'Crucible reference'
+    const category = scope === 'assets3d' ? '3D asset reference' : scope === 'storylines' ? 'Storyline reference'
+      : scope === 'crucibles' ? 'Crucible reference'
       : target.path.startsWith('/challenges/events/') ? 'Challenge event reference' : 'Challenge reference';
-    const generic = /^(?:this|community|my very first)?\s*(?:challenge|crucible)$|^(?:here|click here)$/iu.test(name);
+    const generic = /^(?:this|community|my very first)?\s*(?:challenge|crucible|3d (?:asset|model))$|^(?:here|click here)$/iu.test(name);
     const slugTitle = target.slug ? target.slug[0].toUpperCase() + target.slug.slice(1) : '';
     const title = name && !labelIsUrl && !generic ? name : slugTitle || category.replace(' reference', '') + ' ' + target.id;
-    references.push({ id: target.id, title, category, description: '', preview, previewId: numericId(article.coverImage?.id), source, sourceTitle,
+    references.push({ id: target.id, title, category, description: '', ...(excerpt && { summary: excerpt }),
+      preview, previewId: numericId(article.coverImage?.id), source, sourceTitle,
       link: new URL(target.path, origin).href });
+  }
+  // Article-wide details are useful only when the announcement links one
+  // distinct challenge. Keep each link's own excerpt in a multi-event article.
+  if (scope === 'challenges' && new Set(references.map(item => item.link)).size === 1) {
+    const announcement = challengeAnnouncement(article);
+    if (announcement.length) return references.map(item => ({ ...item, announcement }));
   }
   return references;
 }
@@ -206,17 +248,23 @@ async function discoverReferences(context, target, options, scope) {
   const { origin } = context;
   const challenges = scope === 'challenges';
   const crucibles = scope === 'crucibles';
+  const assets = scope === 'assets3d';
   const exact = target.kind === scope.slice(0, -1) || (challenges && target.kind === 'challengeEvent');
-  const nativePath = '/' + scope + (target.kind === 'challengeEvent' ? '/events' : '') + (exact ? '/' + target.id : '');
+  const nativePath = (assets ? '/3d-models' : '/' + scope) +
+    (target.kind === 'challengeEvent' ? '/events' : '') + (exact ? '/' + target.id : '');
   const native = new URL(nativePath, origin);
   const query = text(target.value, 100);
-  if (crucibles && !exact && query) native.searchParams.set('query', query);
+  if ((crucibles || challenges) && !exact && query) native.searchParams.set('query', query);
   const result = { ...discovery(target, scope, { [scope]: [] }), nativeLink: native.href };
   if (challenges && !exact) {
     result.nativeActions = [
-      ['Active', '/challenges?status=active'], ['Upcoming', '/challenges?status=upcoming'],
-      ['Completed', '/challenges?status=completed'], ['Winners', '/challenges/winners'],
-    ].map(([label, path]) => ({ label, link: new URL(path, origin).href }));
+      ...challengeStatuses.map(status => {
+        const url = new URL(native);
+        url.searchParams.set('status', status);
+        return { label: status[0].toUpperCase() + status.slice(1), link: url.href };
+      }),
+      { label: 'Winners', link: new URL('/challenges/winners', origin).href },
+    ];
   }
   if (crucibles && !exact) {
     result.nativeActions = Object.entries(crucibleFilters).flatMap(([key, values]) =>
@@ -229,19 +277,32 @@ async function discoverReferences(context, target, options, scope) {
   if (exact || (target.kind !== 'text' && target.kind !== 'tag')) return result;
 
   const focus = translateCatalogTerms(query)?.focus ?? query;
-  const wanted = terms(focus).filter(word => ![scope, scope.slice(0, -1)].includes(word));
+  const wanted = terms(focus).filter(word => referenceWords[scope] ? !referenceWords[scope].has(word)
+    : ![scope, scope.slice(0, -1)].includes(word));
   const seeds = referenceSeeds[scope];
-  const termsToRead = wanted.length ? [query, ...(crucibles && focus !== query ? [focus] : [])] : [];
-  const queries = [...new Set([seeds[0], ...termsToRead, ...seeds.slice(1)])];
-  const sources = await Promise.allSettled(queries.map(q => read(context, CATALOG.articles, { query: q, limit: 5, nsfw: true }, options)));
+  const termsToRead = wanted.length ? [query, ...((crucibles || referenceWords[scope]) && focus !== query ? [focus] : [])] : [];
+  const focused = assets && wanted.length ? [wanted.join(' ') + ' 3D', ...termsToRead] : termsToRead;
+  const queries = [...new Set(referenceWords[scope] ? [...focused, ...seeds] : [seeds[0], ...focused, ...seeds.slice(1)])];
+  const sources = await Promise.allSettled(queries.slice(0, assets ? 2 : 4).map(q =>
+    read(context, CATALOG.articles, { query: q, limit: 5, nsfw: true }, options)));
   options.signal?.throwIfAborted();
-  const candidates = new Set(sources.flatMap(source => source.status === 'fulfilled' ? listItems(source.value)
-    .filter(item => numericId(item?.id) && !item.unlisted && visibleRating(item.nsfwLevel, browsingLevel(context))).map(item => item.id) : []));
-  const articles = [...candidates].slice(0, 8);
+  const leads = sources.map(source => source.status === 'fulfilled' ? listItems(source.value).slice(0, 5)
+    .filter(item => numericId(item?.id) && item.id <= 2_147_483_647 && !item.unlisted &&
+      visibleRating(item.nsfwLevel, browsingLevel(context))).map(item => item.id) : []);
+  const candidates = new Set(referenceWords[scope]
+    ? Array.from({ length: 5 }, (_, rank) => leads.flatMap(list => list.slice(rank, rank + 1))).flat()
+    : leads.flat());
+  // Preserve Civitai's own introduction on broad searches even when new articles
+  // shift the listing, then verify its visibility through the normal exact read.
+  const guide = challenges && (!wanted.length || wanted.join(' ') === 'community') ? [communityChallengeGuide] : [];
+  const articles = [...new Set([...guide, ...candidates])].slice(0, assets ? 3 : 8);
   // Civitai's introduction is a stable starting point while discovery uses the live article feed.
   if (crucibles && !wanted.length && !articles.includes(36010)) articles.push(36010);
   const exactArticles = await Promise.allSettled(articles
-    .map(id => read(context, '/api/v1/articles/' + id, {}, options)));
+    .map(async id => {
+      const article = await read(context, '/api/v1/articles/' + id, {}, options);
+      return article?.id === id ? article : null;
+    }));
   options.signal?.throwIfAborted();
   const matches = new Map();
   const guides = [];
@@ -259,11 +320,16 @@ async function discoverReferences(context, target, options, scope) {
     for (const card of references) {
       const titleWords = terms(card.title + ' ' + card.description);
       const articleWords = terms(card.sourceTitle);
-      const inSource = [...titleWords, ...articleWords];
+      const inSource = [...titleWords, ...articleWords, ...terms(card.summary)];
       if (!wanted.every(word => inSource.includes(word) || (crucibles && word.length >= 5 &&
         inSource.some(candidate => word[0] === candidate[0] && Math.abs(candidate.length - word.length) <= 1 &&
           editDistance(candidate, word) === 1)))) continue;
       let score = wanted.filter(word => titleWords.includes(word)).length;
+      if (referenceWords[scope]) {
+        const titleFocus = titleWords.filter(word => !referenceWords[scope].has(word)).join(' ');
+        score = score * 4 + (titleFocus && titleFocus === wanted.join(' ') ? 3 : 0) +
+          wanted.filter(word => articleWords.includes(word)).length + (card.preview ? .1 : 0);
+      }
       if (crucibles) {
         score += wanted.filter(word => inSource.includes(word)).length;
         if (wanted.length && titleWords.join(' ') === wanted.join(' ')) score += 2;
@@ -283,3 +349,4 @@ async function discoverReferences(context, target, options, scope) {
 export const discoverStorylines = (context, target, options) => discoverReferences(context, target, options, 'storylines');
 export const discoverChallenges = (context, target, options) => discoverReferences(context, target, options, 'challenges');
 export const discoverCrucibles = (context, target, options) => discoverReferences(context, target, options, 'crucibles');
+export const discoverAssetReferences = (context, target, options) => discoverReferences(context, target, options, 'assets3d');

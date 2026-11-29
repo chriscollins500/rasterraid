@@ -27,7 +27,7 @@ function fitRows(card) {
   ];
 }
 
-export function configureWorkspace(window, { getContext, getSearch, openSearch, openShortlist, applyProfile }) {
+export function configureWorkspace(window, { getContext, getSearch, openSearch, openShortlist, applyProfile, openProjectSetup }) {
   const id = name => window.document.getElementById(name);
   const button = id('open-workspace');
   const dialog = id('saved-workspace');
@@ -54,6 +54,7 @@ export function configureWorkspace(window, { getContext, getSearch, openSearch, 
   const assetStatus = id('workspace-check-file-status');
   const assetResults = id('workspace-check-results');
   const auditCheck = id('workspace-audit-files');
+  const buildChecklist = id('workspace-build-setup');
   const auditCancel = id('workspace-cancel-audit');
   const auditCopy = id('workspace-copy-audit');
   const auditSave = id('workspace-save-upgrades');
@@ -231,6 +232,7 @@ export function configureWorkspace(window, { getContext, getSearch, openSearch, 
   function drawFileChecks() {
     const active = Boolean(auditing || checking);
     assetCheck.disabled = active || busy;
+    buildChecklist.disabled = active || busy || !assets.length;
     auditCancel.hidden = !auditing;
     auditCopy.hidden = !auditRows.length;
     auditCopy.disabled = Boolean(auditing);
@@ -372,6 +374,13 @@ export function configureWorkspace(window, { getContext, getSearch, openSearch, 
     } finally {
       if (checking === controller) { checking = undefined; drawFileChecks(); }
     }
+  });
+
+  buildChecklist.addEventListener('click', () => {
+    const target = getSearch();
+    const options = { profile: profile(), audit: [...auditRows], target: target?.phase === 'complete' ? target : null };
+    dialog.close();
+    void openProjectSetup(options);
   });
 
   auditCheck.addEventListener('click', async () => {
@@ -724,7 +733,7 @@ export function configureWorkspace(window, { getContext, getSearch, openSearch, 
     if (dialog.open) draw();
   }
 
-  return { bind, remember, graphicsMemory() {
+  return { bind, remember, currentProfile: profile, graphicsMemory() {
     return runtime.value === 'comfyui' ? profile().vram : null;
   }, openPublishedAudit(owner, inspected, source) {
     void openWorkspace({ published: { owner, inspected, source } });

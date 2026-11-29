@@ -1,6 +1,7 @@
 import { numericId, SITE_ORIGINS } from './catalog.mjs';
 import { workflowReadResult } from './published-workflow.mjs';
-import { crucibleFilters, crucibleReference } from './community.mjs';
+import { crucibleFilters, crucibleReference, isChallengeFeedNavigation } from './community.mjs';
+import { isAssetFeedNavigation } from './specialty.mjs';
 import { leaderboardLink, leaderboardReference } from './leaderboards.mjs';
 import { isCommerceNavigation } from './marketplace.mjs';
 import { isDirectoryNavigation } from './directory.mjs';
@@ -336,7 +337,7 @@ export function watchHost(win, onContext) {
         try { target = new URL(url); } catch { return; }
         if (/^\/user\/notifications\/?$/u.test(target.pathname) && (target.search || target.hash)) return;
         const detail = /^\/(models|images|articles|collections|comics|3d-models|posts|storylines|bounties|challenges(?:\/events)?)\/[1-9]\d*$/u;
-        const listing = /^\/(?:user\/[\w%-]+|3d-models|storylines|bounties|challenges\/winners)$/u;
+        const listing = /^\/(?:user\/[\w%-]+|storylines|bounties|challenges\/winners)$/u;
         const gallery = isNativeGalleryNavigation(target);
         const models = isNativeModelNavigation(target);
         const license = /^\/models\/license\/[1-9]\d{0,14}$/u.test(target.pathname) && !target.search && !target.hash;
@@ -344,8 +345,8 @@ export function watchHost(win, onContext) {
           [...target.searchParams].every(([key]) => ['tags', 'username', 'modelId', 'modelVersionId'].includes(key));
         const bountySearch = target.pathname === '/search/bounties' &&
           [...target.searchParams].every(([key]) => ['query', 'users', 'tags', 'type', 'baseModel'].includes(key));
-        const challengeFeed = target.pathname === '/challenges' &&
-          [...target.searchParams].every(([key, value]) => key === 'status' && ['active', 'upcoming', 'completed'].includes(value));
+        const challengeFeed = isChallengeFeedNavigation(target);
+        const assetFeed = isAssetFeedNavigation(target);
         const crucible = crucibleReference(target.pathname);
         const crucibleDetail = crucible && target.pathname === '/crucibles/' + crucible.id && !target.search && !target.hash;
         const crucibleFeed = target.pathname === '/crucibles' && !target.hash && [...target.searchParams].every(([key, value]) =>
@@ -361,7 +362,7 @@ export function watchHost(win, onContext) {
         const storageSettings = target.pathname === '/user/account/security' && !target.search && !target.hash &&
           currentContext.signedIn && currentContext.storageMode !== 'local-preview' && currentContext.scopes.includes('apps:storage');
         if (target.origin !== hostOrigin || target.username || target.password ||
-            (!gallery && !models && !license && !postFeed && !bountySearch && !challengeFeed && !crucibleDetail && !crucibleFeed && !leaderboard && !commerce &&
+            (!gallery && !models && !license && !postFeed && !bountySearch && !challengeFeed && !assetFeed && !crucibleDetail && !crucibleFeed && !leaderboard && !commerce &&
               !directory && !opportunity && !social && !library && !storageSettings && !detail.test(target.pathname) && !listing.test(target.pathname))) return;
         win.parent.postMessage({
           type: 'NAVIGATE',

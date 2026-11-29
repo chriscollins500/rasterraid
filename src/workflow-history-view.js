@@ -14,7 +14,7 @@ const storageGranted = context => context?.storageMode !== 'local-preview' && co
 const historyGranted = context => context?.scopes.includes(QUOTE_SCOPE);
 const formatDate = value => Number.isFinite(new Date(value).getTime()) ? dateLabel.format(value) : '';
 const matchesStatus = (status, requested) => !requested || (requested === 'active' ? !runFinished(status) : status === requested);
-const hasResearchNotes = snapshot => snapshot && (snapshot.text.length || snapshot.steps.some(step => step.lines.length || step.transcriptScope) ||
+const hasResearchNotes = snapshot => snapshot && (snapshot.text.length || snapshot.steps.some(step => step.lines.length || step.transcriptScope || step.image) ||
   snapshot.similarity?.ranked.length);
 const action = (name, callback) => {
   const button = element('button', name, 'chip');
@@ -28,7 +28,7 @@ function ownedContext(context) {
     SITE_ORIGINS.includes(context.origin);
 }
 
-export function configureWorkflowHistory(document, { getContext, onLookup }) {
+export function configureWorkflowHistory(document, { getContext, onLookup, onResult }) {
   const byId = id => document.getElementById(id);
   const section = byId('workspace-research-history');
   const dialog = byId('saved-workspace');
@@ -542,6 +542,7 @@ export function configureWorkflowHistory(document, { getContext, onLookup }) {
       if (!runFinished(run.status) || runFinished(reply.status)) run.status = reply.status;
       run.receipt = reportedReceipt(reply, run.receipt);
       const snapshot = historyResearchOutput(reply, run);
+      onResult?.(run, snapshot);
       if (runFinished(run.status) && snapshot.steps.some(step => step.$type === 'transcription')) rememberTranscript(run, snapshot);
       const recheck = workflowOutputPending(run, snapshot) ? { name: 'Check for results', click: () => { void viewRun(entry); } } : null;
       heading = paintDetail(run, false, snapshot, hasResearchNotes(snapshot) || snapshot.withheld || recheck ? '' :

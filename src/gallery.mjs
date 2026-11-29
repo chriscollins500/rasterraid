@@ -324,7 +324,8 @@ export async function readGalleryPage(context, plan, { cursor, signal, fetcher, 
     partial: errors.length > 0, ...(throttled && { throttled: true }) };
 }
 
-function exactMediaRows(data, requested, origin, ceiling, { withTags = false, withSetup = false } = {}) {
+function exactMediaRows(data, requested, origin, ceiling, { withTags = false, withSetup = false, appearance = '' } = {}) {
+  const look = phrase(translateCatalogTerms(appearance)?.focus ?? appearance);
   return listItems(data).flatMap(row => {
     if (!requested.delete(row?.id)) return [];
     const records = imageTags(row);
@@ -332,12 +333,13 @@ function exactMediaRows(data, requested, origin, ceiling, { withTags = false, wi
     if (!item || withSetup && item.audio) return [];
     const setup = withSetup ? readPublishedSetup(row.meta) : null;
     return [{ ...item, ...extractReferenceVersions(row),
+      ...(look && { promptMentionsLook: (' ' + phrase(item.prompt) + ' ').includes(' ' + look + ' ') }),
       ...(setup && { prompt: '', publishedSetup: setup, recorded: setup.recorded.map(record => record.versionId) }),
       ...(withTags && { tagCount: records.length, tags: records.slice(0, 48) }) }];
   });
 }
 
-export async function readAppMediaByIds(context, ids, { withTags = false, withSetup = false, ...options } = {}) {
+export async function readAppMediaByIds(context, ids, { withTags = false, withSetup = false, appearance, ...options } = {}) {
   if (!context.hosted || !context.token) throw new CatalogError('Waiting for Civitai to connect gallery access.');
   const requested = new Set(ids.filter(numericId));
   if (!requested.size) return [];
@@ -345,15 +347,15 @@ export async function readAppMediaByIds(context, ids, { withTags = false, withSe
   const { data } = await catalogRead(context.origin, CATALOG.blockImages, {
     ids: [...requested].join(','), limit: requested.size, withMeta: true, ...(withTags && { withTags }),
   }, { ...options, privateRead: true, token: context.token });
-  return exactMediaRows(data, requested, context.origin, context.browsingLevel ?? 1, { withTags, withSetup });
+  return exactMediaRows(data, requested, context.origin, context.browsingLevel ?? 1, { withTags, withSetup, appearance });
 }
 
-export async function readExampleMedia(context, ids, { withSetup = true, ...options } = {}) {
-  if (context.hosted && context.token) return { items: await readAppMediaByIds(context, ids, { ...options, withSetup }), partial: false };
+export async function readExampleMedia(context, ids, { withSetup = true, appearance, ...options } = {}) {
+  if (context.hosted && context.token) return { items: await readAppMediaByIds(context, ids, { ...options, withSetup, appearance }), partial: false };
   const ceiling = context.hosted ? context.browsingLevel ?? 1 : 31;
   const responses = await Promise.allSettled(ids.map(async imageId => {
     const { data } = await catalogRead(context.origin, CATALOG.images, { imageId, limit: 1, withMeta: true, browsingLevel: ceiling }, options);
-    return exactMediaRows(data, new Set([imageId]), context.origin, ceiling, { withSetup });
+    return exactMediaRows(data, new Set([imageId]), context.origin, ceiling, { withSetup, appearance });
   }));
   options.signal?.throwIfAborted();
   return { items: responses.flatMap(row => row.status === 'fulfilled' ? row.value : []),

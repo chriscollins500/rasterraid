@@ -8,7 +8,7 @@ import { isWorkflowModel } from './published-workflow.mjs';
 
 export const GROUPS = Object.freeze({
   models: 'Models', pictures: 'Images', gallery: 'Gallery images', videos: 'Videos',
-  audio: 'Audio', audioExamples: 'Music examples', audioTools: 'Audio tools', assets3d: '3D collections',
+  audio: 'Audio', audioExamples: 'Music examples', audioTools: 'Audio tools', assets3d: '3D assets and collections',
   topics: 'Civitai tags', topicImages: 'Topic pictures', collections: 'Collections', guides: 'Articles',
   posts: 'Posts', postMedia: 'Pictures and clips', storylines: 'Storylines linked in articles',
   bounties: 'Bounties', challenges: 'Challenge links from articles',
@@ -800,7 +800,7 @@ export function renderResults(area, result, groups, filter, {
     const direct = ['challenge', 'challengeEvent'].includes(result.target.kind);
     empty.append(element('h3', direct ? 'Open this challenge on Civitai' : 'No linked challenges found'),
       element('p', direct ? 'View the rules, dates, and entries on the challenge page.'
-        : 'Try a phrase from a challenge announcement or use the native challenge filters below.'));
+        : 'Search the full challenge catalog on Civitai with the same phrase, or try a title from an announcement.'));
     area.append(empty);
     return;
   }
@@ -871,9 +871,9 @@ export function renderResults(area, result, groups, filter, {
   }
   if (result.scope === 'assets3d') {
     const direct = result.target.kind === 'asset3d';
-    empty.append(element('h3', direct ? 'Open this 3D asset' : 'No matching 3D collections'),
+    empty.append(element('h3', direct ? 'Open this 3D asset' : 'No linked assets or collections found'),
       element('p', direct ? 'Civitai opens the interactive preview on the asset page.'
-        : 'Try another collection name or browse individual models on Civitai.'));
+        : 'Try a tag or collection name, or browse individual models on Civitai.'));
     area.append(empty);
     return;
   }

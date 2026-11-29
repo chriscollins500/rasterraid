@@ -352,6 +352,7 @@
                  <span class="starter-text"><strong>Plan a cyberpunk story</strong><small>Free report with sources</small></span>
                 <span class="starter-arrow" aria-hidden="true">↗</span>
               </button>
+              <button type="button" class="chip" data-example="Find a free SDXL linocut LoRA, show me black-and-white examples, and give me a ComfyUI setup guide" data-search-examples="catalog">Try models, examples, and setup</button>
               <button type="button" class="chip" data-example="linocut" data-scope="report" data-report-type="style" data-search-examples="report" hidden>Linocut report</button>
               <button type="button" class="chip" data-example="citypop" data-scope="report" data-report-type="media" data-search-examples="report" hidden>Citypop video and music report</button>
               <button type="button" class="chip" data-example="Article #1043" data-scope="report" data-report-type="guide" data-search-examples="report" hidden>Follow a DreamShaper guide</button>
@@ -369,7 +370,7 @@
               <button type="button" class="chip" data-example="citypop" data-scope="audio" data-search-examples="audio" hidden>Citypop</button>
               <button type="button" class="chip" data-example="MiniMax Music" data-scope="audio" data-search-examples="audio" hidden>MiniMax Music</button>
               <button type="button" class="chip" data-example="" data-scope="assets3d" data-search-examples="assets3d" hidden>Browse collections</button>
-              <button type="button" class="chip" data-example="3D models" data-scope="assets3d" data-search-examples="assets3d" hidden>3D models</button>
+              <button type="button" class="chip" data-example="robot" data-scope="assets3d" data-search-examples="assets3d" hidden>Robot models</button>
               <button type="button" class="chip" data-example="cat" data-scope="posts" data-search-examples="posts" hidden>Cat posts</button>
               <button type="button" class="chip" data-example="linocut" data-scope="posts" data-search-examples="posts" hidden>Linocut posts</button>
               <button type="button" class="chip" data-example="Face of Civitai" data-scope="storylines" data-search-examples="storylines" hidden>Face of Civitai</button>
@@ -377,6 +378,7 @@
               <button type="button" class="chip" data-example="landscape" data-scope="bounties" data-search-examples="bounties" hidden>Landscape</button>
               <button type="button" class="chip" data-example="character" data-scope="bounties" data-search-examples="bounties" hidden>Character</button>
               <button type="button" class="chip" data-example="community challenge" data-scope="challenges" data-search-examples="challenges" hidden>Community challenge</button>
+              <button type="button" class="chip" data-example="daily challenge" data-scope="challenges" data-search-examples="challenges" hidden>Daily challenge</button>
               <button type="button" class="chip" data-example="Wan 3.0" data-scope="crucibles" data-search-examples="crucibles" hidden>Wan 3.0</button>
               <button type="button" class="chip" data-example="Fantasy Unleashed" data-scope="crucibles" data-search-examples="crucibles" hidden>Fantasy Unleashed</button>
               <button type="button" class="chip" data-example="Crucible" data-scope="leaderboards" data-search-examples="leaderboards" hidden>Crucible rankings</button>
@@ -559,6 +561,7 @@
           </div>
           <button class="primary" id="review-picks" type="button" aria-haspopup="dialog">Compare free</button>
         </div>
+        <div id="project-tools-actions" class="project-actions" role="group" aria-label="Tools for these results" hidden></div>
         <fieldset class="result-filters" id="result-filters" aria-label="Filter results by type" hidden></fieldset>
         <p class="result-note" id="result-note"></p>
         <div class="filter-review" id="filter-review" hidden>
@@ -805,6 +808,16 @@
 
     <section id="workflow-session" class="workflow-session" aria-label="Deep Search run" hidden></section>
 
+    <dialog id="project-tools" class="button-layout project-tools" aria-labelledby="project-tools-title">
+      <div class="workspace-heading">
+        <h2 id="project-tools-title" tabindex="-1">Project tools</h2>
+        <button class="dialog-close" id="close-project-tools" type="button" aria-label="Close project tools">×</button>
+      </div>
+      <div id="project-tools-content"></div>
+      <p id="project-tools-status" class="quote-status" role="status"></p>
+      <div id="project-tools-prices" class="quote-grid"></div>
+    </dialog>
+
     <dialog id="saved-workspace" class="button-layout saved-workspace" aria-labelledby="workspace-heading">
       <div class="workspace-heading">
         <h2 id="workspace-heading">Workspace</h2>
@@ -932,6 +945,7 @@
           <div id="workspace-check-assets" class="workspace-check-assets" hidden>
             <div class="workspace-actions">
               <button id="workspace-audit-files" class="chip" type="button">Check workflow files</button>
+              <button id="workspace-build-setup" class="chip" type="button" aria-haspopup="dialog">Build setup checklist</button>
               <button id="workspace-cancel-audit" class="chip" type="button" hidden>Stop check</button>
               <button id="workspace-copy-audit" class="chip" type="button" hidden>Copy report</button>
               <button id="workspace-save-upgrades" class="chip" type="button" hidden>Save upgrade shortlist</button>

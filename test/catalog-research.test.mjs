@@ -62,3 +62,34 @@ test('quotes exclude viewer-owned data, foreign listings and signed or unapprove
     assert.deepEqual(catalogResearch(result, group, 'all', origin), { available: [], picks: [], plans: [] });
   }
 });
+
+test('3D and challenge briefs price selected evidence and keep article covers out of analysis', () => {
+  const groups = {
+    assets3d: [
+      { title: 'Carved sculpture', link: origin + '/3d-models/19', category: '3D asset reference',
+        source: origin + '/articles/37', sourceTitle: 'Sculpture choices', preview: image(37), summary: 'Carved stone texture' },
+      { title: '3D collection', link: origin + '/collections/42', description: '2 items' },
+    ],
+    challenges: [
+      { title: 'Bright Gardens', link: origin + '/challenges/events/15', category: 'Challenge event reference',
+        source: origin + '/articles/43', sourceTitle: 'Event announcement', preview: image(43), summary: 'Enter by Friday' },
+      { title: 'Wrong host', link: 'https://civitai.com/challenges/20' },
+    ],
+  };
+  for (const [scope, title, instruction, summary] of [
+    ['assets3d', '3D asset brief', /license/u, 'Carved stone texture'],
+    ['challenges', 'Challenge entry brief', /entry requirements, dates and rewards/u, 'Enter by Friday'],
+  ]) {
+    const { picks, plans } = catalogResearch(publicResult(scope, 'test query'), groups, scope, origin,
+      new Set([groups[scope][0].link]));
+    assert.equal(plans.length, 1);
+    assert.equal(picks.length, 1);
+    assert.equal(plans[0].title, title);
+    assert.deepEqual(plans[0].sources.map(item => item.link), [picks[0].link, picks[0].source]);
+    const [step] = appEstimateBody(plans[0]).steps;
+    assert.equal(step.$type, 'chatCompletion');
+    assert.match(step.input.messages[0].content, instruction);
+    assert.deepEqual(JSON.parse(step.input.messages[1].content).items[0].facts, [groups[scope][0].category, summary]);
+    assert.doesNotMatch(JSON.stringify(plans), /image\.civitai|Wrong host|collections\/42/u);
+  }
+});

@@ -312,11 +312,17 @@ function extractImage(image, origin) {
   const video = image.type === 'video';
   const audio = image.type === 'audio';
   const url = video || audio ? null : mediaUrl(image.url);
+  const clip = video ? URL.parse(mediaUrl(image.url)) : null;
+  const stream = clip && /\.(?:mp4|webm)$/iu.test(clip.pathname) && !clip.search && !clip.hash ? clip.href : null;
+  const creator = text(image.username, 80);
   return {
     id: image.id, postId: numericId(image.postId),
     url,
     preview: previewUrl(video || audio ? image.thumbnail?.url ?? image.thumbnail : url),
-    creator: text(image.username, 80),
+    creator,
+    ...(stream && {
+      stream, title: text(image.meta?.title, 96) || (creator ? 'Video by ' + creator : 'Civitai video'),
+    }),
     video, audio,
     link: new URL('/images/' + image.id, origin).href,
     ...extractReferenceVersions(image),
