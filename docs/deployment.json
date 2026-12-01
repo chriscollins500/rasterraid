@@ -3,11 +3,11 @@
   "url": "https://chriscollins500.github.io/rasterraid/",
   "release": {
     "app": "rasterraid",
-    "version": "0.0.12",
-    "checkedOn": "2026-11-26",
-    "sourceCommit": "251404d0490fc1708fffa49951443b1210fd590f",
-    "snapshotSha256": "7148e11c143a9f9e09dc5a50f323abaa6f1202a8b5c491411e0159d7a0472fdb",
-    "assets": 138
+    "version": "0.0.13",
+    "checkedOn": "2026-11-30",
+    "sourceCommit": "33af7ddfc200d425ed7d524a4b31e13f58042592",
+    "snapshotSha256": "c4d93b03a5830e2eafefd0fbf576d1df3281688bff4004ed41117092b9006ceb",
+    "assets": 143
   },
   "files": {
     "404.html": {
@@ -47,8 +47,8 @@
       "sha256": "a3ad3fe4d50a2ac0f86de5311e3ce0d1f22631e7186051b08bc810ae0e415d2a"
     },
     "coverage/index.html": {
-      "bytes": 13968,
-      "sha256": "7fa9102fe4232aff72ee5b74c420bf5cb7080d73be1a81aae730d6c900b6c4c2"
+      "bytes": 14048,
+      "sha256": "8850354786bb75682e662f61786af23b21e0c8c6f715ce99f4d8d05185775e4d"
     },
     "deep-search/index.html": {
       "bytes": 6055,
@@ -64,7 +64,7 @@
     },
     "index.html": {
       "bytes": 6013,
-      "sha256": "e939712f07c331f213d8e37c9c2f517eb6a1b5320d47d4e9b8f2bba0ab54ff6e"
+      "sha256": "8a892d7e7c37bab82d3a083781f3507de5217f77c5aefcfb5d964f54d87aa396"
     },
     "privacy/index.html": {
       "bytes": 5270,
@@ -72,7 +72,7 @@
     },
     "releases/index.html": {
       "bytes": 7415,
-      "sha256": "fe86d13a4df3b65c3b428f3c22e80b41fcf8a501c5ab06c63df709c1b41fbb9e"
+      "sha256": "2ce81de02af89be5de70d692cd189ffb6f2170d666debc20a03f8327597f84b7"
     },
     "sitemap.xml": {
       "bytes": 796,
@@ -87,5 +87,5 @@
       "sha256": "d0f8d91dcb019d4f0f62ca605a840cb3756a8a77c9015cdce4ae564f60106627"
     }
   },
-  "digest": "3a508f602de55edc79fe20f2befccae0e461a7d6a4f0e7080387c7acd397f9fa"
+  "digest": "c96339ccc336984725d0d99da7abb0d60ec9db810030d6ce247944430019bed6"
 }

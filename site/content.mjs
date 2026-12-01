@@ -3,15 +3,16 @@ export const site = {
   app: 'rasterraid',
   repository: 'https://github.com/chriscollins500/rasterraid',
   canonical: 'https://chriscollins500.github.io/rasterraid/',
-  version: '0.0.12',
+  version: '0.0.13',
   archiveVersion: '0.0.4',
   developerVersion: '0.0.13',
   checked: '2026-11-24',
-  liveVerified: '2026-11-26',
+  liveApproved: '2026-11-29',
+  liveVerified: '2026-11-30',
   liveBundle: {
-    sourceCommit: '251404d0490fc1708fffa49951443b1210fd590f',
-    snapshotSha256: '7148e11c143a9f9e09dc5a50f323abaa6f1202a8b5c491411e0159d7a0472fdb',
-    assets: 138,
+    sourceCommit: '33af7ddfc200d425ed7d524a4b31e13f58042592',
+    snapshotSha256: 'c4d93b03a5830e2eafefd0fbf576d1df3281688bff4004ed41117092b9006ceb',
+    assets: 143,
   },
   launches: { com: 'https://civitai.com/apps/run/rasterraid', red: 'https://civitai.red/apps/run/rasterraid' },
   previews: { com: 'https://civitai.com/apps/dev/rasterraid', red: 'https://civitai.red/apps/dev/rasterraid' },
@@ -38,7 +39,7 @@ const coverageGroups = [
     ['Gallery images', 'Search in RasterRaid', 'Search by description, tag, creator, exact release, link or visual reference. Browse the returned pictures.'],
     ['Videos', 'Search in RasterRaid', 'Play eligible clips and compare short sections by appearance, motion or sound.'],
     ['Audio and music', 'Search in RasterRaid', 'Find audio models and playable public examples. Compare eligible excerpts by acoustic traits.'],
-    ['3D assets', 'Search and open on Civitai', 'Find public collections and open the native 3D gallery. Version 0.0.13 adds article-sourced asset links, verified tags, animation handoffs and a Deep Search brief.'],
+    ['3D assets', 'Search and open on Civitai', 'Find public collections, individual asset links from published articles, and verified tags. Open Civitai for interactive previews and the gallery’s animation filter. Quote a Deep Search brief for selected results.'],
     ['Posts', 'Search in RasterRaid', 'Find published posts and show eligible picture previews.'],
     ['Tags and topics', 'Search and open on Civitai', 'Find catalog tags, sample topic pictures and open the broader native feeds.'],
   ]],
@@ -55,7 +56,7 @@ const coverageGroups = [
   ]],
   ['Events and marketplaces', [
     ['Bounties', 'Search in RasterRaid', 'Find listings with public pictures and rewards where available.'],
-    ['Challenges', 'Search and open on Civitai', 'Find public announcements and open the native feed. Version 0.0.13 keeps your search in the handoff and adds a Deep Search brief for your picks.'],
+    ['Challenges', 'Search and open on Civitai', 'Find public announcement excerpts and exact links from articles. Open Civitai with your search phrase and selected status to browse the full feed. Quote a Deep Search brief for selected results.'],
     ['Crucibles', 'Search and open on Civitai', 'Find public contest references and open the native entries and standings.'],
     ['Leaderboards', 'Open on Civitai', 'Choose a board and open the current, season or legacy view.'],
     ['Creator Services', 'Search and open on Civitai', 'Find commission guides and storefront links. Civitai shows active offers and prices.'],
@@ -201,7 +202,7 @@ ${sectionHeading('storage', 'Saved workspace and receipts')}
 <p>The development build keeps up to 32 recent edit receipts with the private workspace document so it can recover interruptions. Workspace backup files contain saved searches and picks.</p>
 <p><a href="https://developer.civitai.com/apps/guide/storage.md#user-controls">Civitai’s storage controls</a> · <a href="{{root}}support/">Get help with RasterRaid</a></p>` },
   { slug: 'releases', name: 'Releases', title: 'Releases and current availability', description: 'Check which version of RasterRaid is live on Civitai.com and Civitai.red and how to verify the build.', body: `
-<aside class="callout release-state"><p class="eyebrow">${site.version} · Live on Civitai</p><h2>Open RasterRaid on Civitai</h2><p>Both domains serve RasterRaid ${site.version}. Civitai approved the release on <time datetime="${site.liveVerified}">${dateLabel(site.liveVerified)}</time>. Use an account with Civitai Apps access.</p>${runLinks}</aside>
+<aside class="callout release-state"><p class="eyebrow">${site.version} · Live on Civitai</p><h2>Open RasterRaid on Civitai</h2><p>Both domains serve RasterRaid ${site.version}. Civitai approved the release on <time datetime="${site.liveApproved}">${dateLabel(site.liveApproved)}</time>. Use an account with Civitai Apps access.</p>${runLinks}</aside>
 ${sectionHeading('candidate', site.developerVersion + ' GitHub prerelease')}
 <ul><li>Find exact 3D asset links and verified tags. Carry a challenge search into Civitai's native feed. Both areas can quote a Deep Search brief.</li><li>Build a free setup checklist with exact files, published example pictures and guides. Get live quotes to compare the example pictures or render 18 stills under matched conditions.</li><li>Build and export a shot list with playable source cues. Deep Search can describe a selected moment and analyze the source clip's audio.</li></ul>
 <p>Download the reproducible Civitai source archive, SHA-256 checksums and runtime software inventory from GitHub. The release notes give the verification commands.</p>
