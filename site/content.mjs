@@ -5,7 +5,7 @@ export const site = {
   canonical: 'https://chriscollins500.github.io/rasterraid/',
   version: '0.0.13',
   archiveVersion: '0.0.4',
-  developerVersion: '0.0.13',
+  developerVersion: '0.0.14',
   checked: '2026-11-24',
   liveApproved: '2026-11-29',
   liveVerified: '2026-11-30',
@@ -30,11 +30,15 @@ export const hero = {
   },
 };
 
+// These research tools went live in 0.0.13.
+const [major, minor, patch] = site.version.split('.').map(Number);
+const projectResearchAccess = major > 0 || minor > 0 || patch >= 13 ? 'Search in RasterRaid' : 'Developer preview';
+
 const coverageGroups = [
   ['Models and media', [
     ['Models, LoRAs and checkpoints', 'Search in RasterRaid', 'Filter by Civitai model family, type, creator and download access. Inspect exact releases and example pictures.'],
-    ['Search briefs', site.version === site.developerVersion ? 'Search in RasterRaid' : 'Developer preview', 'Ask for models, examples, and a setup guide in Quick search. Check exact versions, edit requirements, and retry individual sources.'],
-    ['Project setup and shot lists', site.version === site.developerVersion ? 'Search in RasterRaid' : 'Developer preview', 'Check exact model files and setup requirements, compare matched stills, or build a shot list with playable source cues.'],
+    ['Search briefs', projectResearchAccess, 'Ask for models, examples, and a setup guide in Quick search. Check exact versions, edit requirements, and retry individual sources.'],
+    ['Project setup and shot lists', projectResearchAccess, 'Check exact model files and setup requirements, compare matched stills, or build a shot list with playable source cues.'],
     ['Workflows and files', 'Search and open on Civitai', 'Resolve exact versions, files, AIR addresses and hashes. Ask Civitai to read an eligible workflow graph or open the release.'],
     ['Gallery images', 'Search in RasterRaid', 'Search by description, tag, creator, exact release, link or visual reference. Browse the returned pictures.'],
     ['Videos', 'Search in RasterRaid', 'Play eligible clips and compare short sections by appearance, motion or sound.'],
@@ -204,12 +208,13 @@ ${sectionHeading('storage', 'Saved workspace and receipts')}
   { slug: 'releases', name: 'Releases', title: 'Releases and current availability', description: 'Check which version of RasterRaid is live on Civitai.com and Civitai.red and how to verify the build.', body: `
 <aside class="callout release-state"><p class="eyebrow">${site.version} · Live on Civitai</p><h2>Open RasterRaid on Civitai</h2><p>Both domains serve RasterRaid ${site.version}. Civitai approved the release on <time datetime="${site.liveApproved}">${dateLabel(site.liveApproved)}</time>. Use an account with Civitai Apps access.</p>${runLinks}</aside>
 ${sectionHeading('candidate', site.developerVersion + ' GitHub prerelease')}
-<ul><li>Find exact 3D asset links and verified tags. Carry a challenge search into Civitai's native feed. Both areas can quote a Deep Search brief.</li><li>Build a free setup checklist with exact files, published example pictures and guides. Get live quotes to compare the example pictures or render 18 stills under matched conditions.</li><li>Build and export a shot list with playable source cues. Deep Search can describe a selected moment and analyze the source clip's audio.</li></ul>
-<p>Download the reproducible Civitai source archive, SHA-256 checksums and runtime software inventory from GitHub. The release notes give the verification commands.</p>
+<ul><li>See the estimated Deep Search charge and itemized author fee. Any temporary Buzz reservation appears separately.</li><li>Review a fresh quote when the estimated charge, author fee or reservation changes. RasterRaid blocks submission when Civitai reports that a run is over budget.</li><li>Comparison studies account for pending reservations until Civitai reports the final charge.</li></ul>
+<p>GitHub reproduced the Civitai source archive and signed its build provenance and runtime software inventory. The prerelease includes the ZIP and its SHA-256 checksum.</p>
 <p>Both public Civitai listings point to the same runtime. All ${site.liveBundle.assets} served files matched the verified browser build for ${site.version} byte for byte on <time datetime="${site.liveVerified}">${dateLabel(site.liveVerified)}</time>.</p>
 <div class="actions"><a class="button primary" href="${site.repository}/releases/tag/v${site.developerVersion}">${site.developerVersion} download and verification <span aria-hidden="true">↗</span></a></div>
 <p>Developer previews are available to the app author on the signed-in domain.</p>
 ${previewLinks}
+<p>The <a href="${site.repository}/releases/tag/v0.0.13">0.0.13 prerelease</a> introduced setup checklists, matched-still studies and shot lists, along with expanded discovery for 3D assets and Challenges.</p>
 <p>The <a href="${site.repository}/releases/tag/v0.0.11">0.0.11 prerelease</a> includes the pinned audio model pack. The <a href="${site.repository}/releases/tag/v0.0.8">0.0.8 prerelease</a> includes the pinned appearance model pack. <a href="${site.repository}/releases">Browse earlier releases</a>.</p>
 ${sectionHeading('audit', '0.0.4 developer audit')}
 <p>The November 24 audit exercised 39 search areas on each domain, including picture previews, video and music playback, free reports, workspace imports, live estimates, and older workflow receipts.</p>

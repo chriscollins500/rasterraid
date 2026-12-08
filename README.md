@@ -8,7 +8,7 @@ RasterRaid is a native Civitai search app. Start with a model name, a descriptio
 
 RasterRaid 0.0.13 is live on both domains for accounts with Civitai Apps access. [Civitai.com](https://civitai.com/apps/run/rasterraid) · [Civitai.red](https://civitai.red/apps/run/rasterraid)
 
-The 0.0.13 GitHub prerelease adds setup checklists, a matched-still study, and sourced shot lists. It also improves model search briefs and discovery for 3D assets and Challenges. [Download and verify 0.0.13](https://github.com/chriscollins500/rasterraid/releases/tag/v0.0.13) · [Current Civitai availability](https://chriscollins500.github.io/rasterraid/releases/)
+The 0.0.14 GitHub prerelease shows the Deep Search estimate, author fee and any temporary Buzz reservation. RasterRaid requests a fresh confirmation when those amounts change. [Download and verify 0.0.14](https://github.com/chriscollins500/rasterraid/releases/tag/v0.0.14) · [Current Civitai availability](https://chriscollins500.github.io/rasterraid/releases/)
 
 ## Run locally
 
