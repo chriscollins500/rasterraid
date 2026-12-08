@@ -19,11 +19,12 @@ export function studySpending(study, records) {
   const stages = new Map();
   for (const run of records) {
     if (run?.study?.id !== study.id || !studyStages.has(run.study.stage) || ['refused', 'not-started'].includes(run.status)) continue;
-    const quoted = run.retryQuote?.total ?? run.quote?.total;
+    const quote = run.retryQuote ?? run.quote;
+    const reserved = quote?.reserved ?? quote?.total;
     const settled = run.receipt?.total;
-    if (!Number.isSafeInteger(quoted) || quoted < 0) continue;
+    if (!Number.isSafeInteger(reserved) || reserved < 0) continue;
     const result = Number.isSafeInteger(settled) && settled >= 0 && run.receipt?.status === run.status &&
-      ['succeeded', 'failed', 'canceled', 'expired'].includes(run.status) ? settled : Math.max(quoted, settled ?? 0);
+      ['succeeded', 'failed', 'canceled', 'expired'].includes(run.status) ? settled : Math.max(reserved, settled ?? 0);
     const current = stages.get(run.study.stage);
     if (current && current.operationId !== run.operationId) throw new Error('This study has more than one receipt for a stage. Check Deep Search history.');
     if (!current || result > current.total) stages.set(run.study.stage, { operationId: run.operationId, total: result,

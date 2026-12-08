@@ -22,13 +22,34 @@ export function estimateAppWorkflow(origin, token, body, fetcher = fetch, signal
 
 const wholeBuzz = value => Number.isSafeInteger(value) && value >= 0;
 
-export function quotePrice(snapshot) {
-  const cost = snapshot?.cost;
-  if (!snapshot?.status || snapshot.status === 'failed' || !wholeBuzz(cost?.total)) return null;
+export function recordedQuotePrice(value) {
+  if (!wholeBuzz(value?.total)) return null;
+  const { total, reserved, overBudget, budget } = value;
+  if (reserved !== undefined && (!wholeBuzz(reserved) || reserved < total)) return null;
   return {
-    total: cost.total,
-    authorFee: wholeBuzz(cost.authorFee) && cost.authorFee <= cost.total ? cost.authorFee : null,
+    total,
+    authorFee: wholeBuzz(value.authorFee) && value.authorFee <= total ? value.authorFee : null,
+    ...(reserved > total && { reserved }),
+    ...(overBudget === true && { overBudget, ...(wholeBuzz(budget) && { budget }) }),
   };
+}
+
+function hostReservation(snapshot) {
+  const total = snapshot?.cost?.total;
+  return snapshot?.status && snapshot.status !== 'failed' && wholeBuzz(total) ? total : null;
+}
+
+export function quotePrice(snapshot) {
+  const reserved = hostReservation(snapshot);
+  if (reserved === null) return null;
+  const { cost, overBudget, budget } = snapshot;
+  const authorFee = wholeBuzz(cost.authorFee) && cost.authorFee <= reserved ? cost.authorFee : null;
+  let total = reserved;
+  if (Object.hasOwn(cost, 'quoted')) {
+    if (!wholeBuzz(cost.quoted) || (cost.authorFee != null && authorFee === null)) return null;
+    total = cost.quoted + (authorFee ?? 0);
+  }
+  return recordedQuotePrice({ total, authorFee, reserved, overBudget, budget });
 }
 
 export function batchQuotePrices(reply, count) {
@@ -39,24 +60,24 @@ export function batchQuotePrices(reply, count) {
     typeof snapshot?.workflowId === 'string' && snapshot.workflowId.length > 0 && typeof snapshot.status === 'string' && snapshot.status.length > 0)) {
     throw new TypeError('The Civitai quote reply did not match the selected options.');
   }
-  const prices = snapshots.map(quotePrice);
-  const priced = prices.filter(Boolean);
-  const total = priced.reduce((sum, price) => sum + price.total, 0);
+  // The host adds reservations, including a floor on a cell it could not quote.
+  const priced = snapshots.map(hostReservation).filter(total => total !== null);
+  const total = priced.reduce((sum, reservation) => sum + reservation, 0);
   if (aggregate?.cellCount !== count || aggregate.pricedCells !== priced.length || !wholeBuzz(aggregate.total) || aggregate.total !== total) {
     throw new TypeError('The Civitai quote reply did not match the selected options.');
   }
-  return prices;
+  return snapshots.map(quotePrice);
 }
 
 export function expandedQuoteOptions(plans, prices) {
   const steps = plans.map(plan => plan.body.steps.map(step => JSON.stringify(step)));
   return plans.map((plan, index) => {
     const total = prices[index]?.total;
-    if (!wholeBuzz(total)) return null;
+    if (!wholeBuzz(total) || prices[index].overBudget) return null;
     let best = null;
     for (const [otherIndex, broader] of plans.entries()) {
       const otherTotal = prices[otherIndex]?.total;
-      if (!wholeBuzz(otherTotal) || steps[otherIndex].length <= steps[index].length) continue;
+      if (!wholeBuzz(otherTotal) || prices[otherIndex].overBudget || steps[otherIndex].length <= steps[index].length) continue;
       if (best && otherTotal - total >= best.difference) continue;
       const added = broader.additionalPreviews;
       const previews = added?.baseId === plan.id ? added.count : 0;
@@ -111,7 +132,7 @@ export async function matchPreviewQuotes(receipt, origin, plans, { now = Date.no
     const bytes = new Uint8Array(await digest.digest('SHA-256', body));
     const key = [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
     const row = receipt.quotes.find(item => item?.id === plan.id && item.bodySha256 === key);
-    return quotePrice(row && { status: 'pending', cost: row });
+    return recordedQuotePrice(row);
   }));
   if (!matches.length || matches.some(price => !price)) return null;
   return { capturedAt, prices: matches };

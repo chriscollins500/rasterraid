@@ -118,15 +118,22 @@ export function configureProjectTools(window, { getContext, getSearch, getProfil
       if (signal.aborted || !isCurrent(binding, target)) return;
       const precise = values.length === plans.length && values.every(price => price && price.authorFee !== null);
       const sum = precise ? values.reduce((total, price) => total + price.total, 0) : null;
+      const reserved = precise ? values.reduce((total, price) => total + (price.reserved ?? price.total), 0) : null;
+      const studyAllowed = precise && reserved <= projectBuzzLimit && !values.some(price => price.overBudget);
       status.textContent = study && precise ? 'Total for these stages · ' + sum + ' Buzz including author fees.'
         : 'Live Civitai estimates · 0 Buzz used.';
-      if (study && (!precise || sum > projectBuzzLimit)) {
-        status.textContent += precise ? ' This would exceed the 100 Buzz study limit.' : ' The study needs an itemized quote for every stage.';
+      if (study) {
+        if (reserved > sum) status.textContent += ' Civitai may reserve ' + reserved + ' Buzz across these stages.';
+        if (!precise) status.textContent += ' The study needs an itemized quote for every stage.';
+        else if (reserved > projectBuzzLimit) status.textContent += ' This would exceed the 100 Buzz study limit.';
+        else if (!studyAllowed) status.textContent += ' At least one stage is above Civitai’s limit.';
       }
       const views = plans.map((plan, index) => {
         const view = quoteCard(plan, binding);
         showQuote(view, values[index]);
-        const allowed = study ? precise && sum <= projectBuzzLimit : Boolean(values[index] && values[index].authorFee !== null && values[index].total <= projectBuzzLimit);
+        const price = values[index];
+        const allowed = study ? studyAllowed : Boolean(price && !price.overBudget && price.authorFee !== null &&
+          (price.reserved ?? price.total) <= projectBuzzLimit);
         if (allowed && canRun()) {
           const run = button('Review run', () => {
             if (!isCurrent(binding, target) || Date.now() >= startedAt + LIVE_QUOTE_MAX_AGE_MS) return;

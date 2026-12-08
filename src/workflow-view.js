@@ -70,9 +70,11 @@ export function installWorkflowRun(container, { client, journal, context, simula
     const estimateLabel = ticket?.revised ? ' · Updated estimate ' : ticket?.retry ? ' · New retry estimate ' : ' · Estimated ';
     quote.textContent = ticket ? ticket.title + estimateLabel + ticket.price.total + units :
       run ? (outputsAccessible ? run.title : 'Deep Search run') + ' · Estimated ' + run.quote.total + units : '';
-    const fee = ticket ? ticket.price.authorFee : run?.quote.authorFee ?? null;
+    const price = ticket?.price ?? run?.quote;
+    const fee = price?.authorFee ?? null;
     if (fee !== null) quote.textContent += ' · Includes ' + fee + units + ' author fee';
     else if (ticket) quote.textContent += ' · Author fee unavailable';
+    if (price?.reserved !== undefined) quote.textContent += ' · Civitai may reserve ' + price.reserved + units;
     advisory.textContent = ticket && ticket.title === selected?.plan.title ? selected.advisory ?? '' : '';
     advisory.hidden = !advisory.textContent;
     const unknown = run?.status === 'unknown';

@@ -1,6 +1,6 @@
 {
   "name": "rasterraid",
-  "version": "0.0.13",
+  "version": "0.0.14",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,5 +13,10 @@
     "probe": "node --use-system-ca scripts/probe-hosts.mjs",
     "quotes": "node --use-system-ca scripts/quote-research.mjs"
   },
-  "engines": { "node": ">=24" }
+  "engines": { "node": ">=24" },
+  "devDependencies": {
+    "@civitai/app-sdk": "0.101.1",
+    "@civitai/sdk": "0.39.0",
+    "ajv": "8.20.0"
+  }
 }

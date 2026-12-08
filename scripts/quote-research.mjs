@@ -177,6 +177,8 @@ try {
           base: quote.cost?.base ?? null,
           authorFee: price?.authorFee ?? null,
           authorFeeItemized: price?.authorFee != null,
+          ...(price?.reserved !== undefined && { reserved: price.reserved }),
+          ...(price?.overBudget && { overBudget: true, ...(price.budget !== undefined && { budget: price.budget }) }),
           errorCode: quote.errorCode ?? null,
           reportedTransactionCount: Array.isArray(quote.transactions) ? quote.transactions.length : null,
           costFactors: Object.fromEntries(Object.entries(quote.cost?.factors ?? {}).filter(([, value]) => typeof value === 'number')),
