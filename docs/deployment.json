@@ -60,7 +60,7 @@
     },
     "guide/index.html": {
       "bytes": 10140,
-      "sha256": "724890f7e996c5022f5d751c0c2692d1994c1a29d4e467950181f310cade3c62"
+      "sha256": "5688c4adb8695bab8169bb4a77a1bd2f1a40f76a06f0c5226832e4015727df75"
     },
     "index.html": {
       "bytes": 6013,
@@ -71,8 +71,8 @@
       "sha256": "3bd466ca35da87c3d2c36acc5a534d35bb6400ab8081c53f36d57c8bd14fabdb"
     },
     "releases/index.html": {
-      "bytes": 7415,
-      "sha256": "2ce81de02af89be5de70d692cd189ffb6f2170d666debc20a03f8327597f84b7"
+      "bytes": 7566,
+      "sha256": "8169fdd26c2d2395c8511f10fa4440aa7861aba427822ee55f675caf25d75a62"
     },
     "sitemap.xml": {
       "bytes": 796,
@@ -84,8 +84,8 @@
     },
     "workspace/index.html": {
       "bytes": 5481,
-      "sha256": "d0f8d91dcb019d4f0f62ca605a840cb3756a8a77c9015cdce4ae564f60106627"
+      "sha256": "66f11d33b66b4c46a204bb19f02326da8af1ec116f2329aeaf7fb97d3969e313"
     }
   },
-  "digest": "c96339ccc336984725d0d99da7abb0d60ec9db810030d6ce247944430019bed6"
+  "digest": "4d5b64ae3889f2124260680a01fe4907b9cb3a202a0bd546fe1f4c0ca2ffad5a"
 }
