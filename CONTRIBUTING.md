@@ -12,6 +12,8 @@ node site/build.mjs --check
 
 Edit the documentation in `site/`, run `node site/build.mjs` and include the changed `docs/` files. The project website and Wiki cover user workflows. [Development guide](https://chriscollins500.github.io/rasterraid/development/) · [GitHub Wiki](https://github.com/chriscollins500/rasterraid/wiki)
 
+The Civitai SDK packages are development dependencies. The contract tests validate the app manifest and exercise the SDK’s estimate route with synthetic data for both hostnames. Keep the browser bridge for batched estimates. Civitai’s batch totals track reservations, and the quote cards display the estimated charge and the author fee.
+
 The Pages workflow checks the served documentation against `docs/deployment.json` after deployment. To check the same files manually, use the checkout for the deployed revision.
 
     node --use-system-ca site/verify.mjs --published

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { previewFiles } from './assets.mjs';
 import { createFilterHandler } from './filter-feed.mjs';
 import { PUBLIC_FILTER_FEED } from '../src/runtime-config.mjs';
-import { PREVIEW_QUOTE_MAX_AGE_MS, quotePrice } from '../src/quotes.mjs';
+import { PREVIEW_QUOTE_MAX_AGE_MS, recordedQuotePrice } from '../src/quotes.mjs';
 import { SITE_ORIGINS } from '../src/catalog.mjs';
 import { subjectAssetOrigins } from '../src/subject-artifacts.mjs';
 import { visualPackUrl } from '../src/visual-text-pack.mjs';
@@ -113,7 +113,8 @@ if (process.argv.includes('--preview-quotes')) {
       }
       if (Date.now() - capturedAt > PREVIEW_QUOTE_MAX_AGE_MS) continue;
       const quotes = receipt.quotes.flatMap(row => {
-        const price = quotePrice({ status: row.status, cost: { total: row.buzz, authorFee: row.authorFee } });
+        if (!row.status || row.status === 'failed') return [];
+        const price = recordedQuotePrice({ ...row, total: row.buzz });
         if (row.priced !== true || !price || !/^[a-z]+$/.test(row.id) || !/^[a-f\d]{64}$/.test(row.exactBodySha256)) return [];
         return [{ id: row.id, bodySha256: row.exactBodySha256, ...price }];
       });

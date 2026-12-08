@@ -957,9 +957,12 @@ export function quoteCard(plan, context) {
 export function showQuote(view, quote, broader) {
   const total = quote ? quote.total + ' Buzz' : quote === null ? 'Unavailable' : '';
   const fee = !quote ? '' : quote.authorFee === null ? 'App fee included if applicable' : 'Includes ' + quote.authorFee + ' Buzz app author fee';
+  const reservation = quote?.reserved === undefined ? '' : 'Civitai may reserve ' + quote.reserved + ' Buzz';
+  const budget = !quote?.overBudget ? '' : quote.budget === undefined ? 'Above Civitai’s limit' : 'Above Civitai’s ' + quote.budget + ' Buzz limit';
+  const details = [fee, reservation, budget].filter(Boolean);
   view.price.textContent = total;
-  view.fee.textContent = fee;
-  view.fee.hidden = !fee;
+  view.fee.textContent = details.join('. ');
+  view.fee.hidden = !details.length;
   if (broader) {
     const coverage = broader.previews
       ? ' checks ' + broader.previews + (broader.previews === 1 ? ' more preview' : ' more previews') + ' and their catalog connections'
@@ -971,6 +974,6 @@ export function showQuote(view, quote, broader) {
   view.expansion.hidden = !broader;
   if (total) {
     const estimate = quote ? 'Estimate ' + total : 'Estimate unavailable';
-    view.heading.setAttribute('aria-label', [view.heading.textContent, estimate, fee].filter(Boolean).join('. ') + '.');
+    view.heading.setAttribute('aria-label', [view.heading.textContent, estimate, ...details].join('. ') + '.');
   } else view.heading.removeAttribute('aria-label');
 }

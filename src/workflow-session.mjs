@@ -1,5 +1,5 @@
 import { mediaUrl, SITE_ORIGINS, text, visibleRating } from './catalog.mjs';
-import { appEstimateBody, LIVE_QUOTE_MAX_AGE_MS, quotePrice } from './quotes.mjs';
+import { appEstimateBody, LIVE_QUOTE_MAX_AGE_MS, quotePrice, recordedQuotePrice } from './quotes.mjs';
 import { isWorkflowId, WORKFLOW_REQUEST_TIMEOUT_MS } from './workflow-client.mjs';
 import { researchMatches } from './research-matches.mjs';
 import { aiServiceLink, aiServiceReference } from './ai-services.mjs';
@@ -18,6 +18,7 @@ const quoteRefusals = new Map([
   ['workflow_quote_unavailable', 'Civitai could not price the workflow just now. Try again shortly.'],
   ['workflow_quote_unpriced', 'Civitai returned no price for this workflow. Choose another Deep Search option.'],
 ]);
+const quoteAboveHostBudget = 'estimate_over_budget';
 const boundedToken = /^[a-z\d_-]{1,64}$/iu;
 const bodyHash = /^[a-f\d]{64}$/u;
 const supportedSteps = ['chatCompletion', 'transcription', 'audioCaptioning', 'audioClassification', 'composeMedia',
@@ -84,7 +85,7 @@ function shotReference(value, sources) {
 }
 
 function savedPrice(value, createdAt) {
-  const price = quotePrice({ status: 'pending', cost: value });
+  const price = recordedQuotePrice(value);
   return price && Number.isSafeInteger(value.observedAt) && value.observedAt >= createdAt
     ? { ...price, observedAt: value.observedAt } : null;
 }
@@ -93,7 +94,7 @@ function normalizeRun(value, origin) {
   if (value?.schema !== 1 || value.origin !== origin || !boundedToken.test(value.operationId ?? '') ||
       !Number.isSafeInteger(value.createdAt) || !bodyHash.test(value.bodyHash ?? '') ||
       !recordStates.has(value.status) || (value.workflowId !== null && !isWorkflowId(value.workflowId))) return null;
-  const quote = quotePrice({ status: 'pending', cost: value.quote });
+  const quote = recordedQuotePrice(value.quote);
   if (!quote || !text(value.title, 180)) return null;
   if (Boolean(value.workflowId) !== providerStates.has(value.status)) return null;
   const receipt = savedPrice(value.receipt, value.createdAt);
@@ -124,7 +125,7 @@ function normalizeRun(value, origin) {
 }
 
 export function reportedReceipt(reply, current, now = Date.now) {
-  const price = quotePrice({ status: 'pending', cost: reply.cost });
+  const price = recordedQuotePrice(reply.cost);
   const status = providerStates.has(reply.status) ? reply.status : undefined;
   if (!price || current?.total === price.total && current.authorFee === price.authorFee && current.status === status) return current;
   return { ...price, observedAt: now(), ...(status && { status }) };
@@ -526,6 +527,11 @@ export function createWorkflowSession({ client, journal, origin, browsingLevel, 
     signal.throwIfAborted();
     const price = quotePrice(reply);
     if (!price) throw new Error(quoteRefusals.get(reply?.errorCode) ?? 'Civitai could not price this workflow.');
+    if (price.overBudget) {
+      const message = price.budget === undefined ? 'This option is above Civitai’s Buzz limit.' :
+        'Civitai’s limit for this run is ' + price.budget + ' Buzz.';
+      throw Object.assign(new Error(message + ' Choose a smaller option.'), { code: quoteAboveHostBudget });
+    }
     return price;
   }
 
@@ -612,22 +618,23 @@ export function createWorkflowSession({ client, journal, origin, browsingLevel, 
       try {
         price = await estimate(approved.body, signal);
       } catch (error) {
-        if (!signal.aborted && now() < approved.expiresAt) draft = approved;
+        if (!signal.aborted && now() < approved.expiresAt && error?.code !== quoteAboveHostBudget) draft = approved;
         throw error;
       }
       const checkedAt = now();
       if (checkedAt >= approved.expiresAt) throw new Error('The estimate expired during the price check. Get a new quote.');
-      if (price.total !== approved.price.total || price.authorFee !== approved.price.authorFee) {
+      if (price.total !== approved.price.total || price.authorFee !== approved.price.authorFee || price.reserved !== approved.price.reserved) {
         draft = { ...approved, price, revised: true,
           expiresAt: Math.min(checkedAt + LIVE_QUOTE_MAX_AGE_MS, approved.retry ? retryDeadline() : Infinity) };
         return;
       }
       const study = approved.retry ? run.study : approved.study;
       const projectCostLimited = Boolean(study || (approved.retry ? run.projectCostLimited : approved.scoped));
-      if (projectCostLimited && (price.total > projectBuzzLimit || price.authorFee === null)) {
-        throw new Error('This option needs an itemized estimate within 100 Buzz.');
+      const requiredBuzz = price.reserved ?? price.total;
+      if (projectCostLimited && (requiredBuzz > projectBuzzLimit || price.authorFee === null)) {
+        throw new Error('This option needs an itemized estimate and a reservation within 100 Buzz.');
       }
-      if (study) await checkStudyBudget(study, journal, price.total, { signal, retryOperation: approved.retry });
+      if (study) await checkStudyBudget(study, journal, requiredBuzz, { signal, retryOperation: approved.retry });
       busy = 'submitting';
       const submissionUntil = approved.expiresAt + WORKFLOW_REQUEST_TIMEOUT_MS;
       if (approved.retry) {

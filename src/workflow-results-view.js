@@ -153,6 +153,7 @@ export function workflowReceiptLines(run, simulated = false) {
     const price = run.retryQuote;
     rows.push('Confirmed retry estimate · ' + price.total + units(simulated));
     if (price.authorFee !== null) rows.push('Retry estimate author fee · ' + price.authorFee + units(simulated));
+    if (price.reserved !== undefined) rows.push('Retry reservation · ' + price.reserved + units(simulated));
   }
   if (run?.refusalPrice) {
     rows.push('Civitai declined price · ' + run.refusalPrice.total + units(simulated));
@@ -263,6 +264,7 @@ export function workflowReportMarkdown(records, { simulated = false } = {}) {
     if (run.quote) {
       result.push('Quoted total · ' + run.quote.total + units(simulated));
       if (run.quote.authorFee !== null) result.push('Quoted author fee · ' + run.quote.authorFee + units(simulated));
+      if (run.quote.reserved !== undefined) result.push('Quoted reservation · ' + run.quote.reserved + units(simulated));
     }
     result.push(...workflowReceiptLines(run, simulated));
     if (hide || !snapshot) {
