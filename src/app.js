@@ -216,7 +216,7 @@ function showResearchPrices(prices = [], expiresAt) {
   const quotes = search?.quotes ?? [];
   const expansions = prices.length ? expandedQuoteOptions(quotes.map(view => view.plan), prices) : [];
   quotes.forEach((view, index) => showQuote(view, prices[index], expansions[index]));
-  const totals = prices.flatMap(price => Number.isSafeInteger(price?.total) ? [price.total] : []);
+  const totals = prices.flatMap(price => Number.isSafeInteger(price?.total) && !price.overBudget ? [price.total] : []);
   researchSummary.textContent = totals.length && totals.length === quotes.length ? 'From ' + Math.min(...totals) + ' Buzz' : 'Free quotes';
   if (totals.length && expiresAt) quoteExpiry = setTimeout(() => {
     if (search?.quotes !== quotes) return;
