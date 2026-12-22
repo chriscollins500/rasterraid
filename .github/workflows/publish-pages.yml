@@ -51,7 +51,7 @@ jobs:
           gh release download v0.0.8 --repo "$GITHUB_REPOSITORY" --pattern rasterraid-visual-model-v1.rrvision --dir .tmp/rasterraid-model-release
           gh release download v0.0.11 --repo "$GITHUB_REPOSITORY" --pattern rasterraid-audio-text-v1.rraudio --dir .tmp/rasterraid-model-release
           node scripts/stage-pages.mjs
-      - uses: actions/upload-pages-artifact@v5.0.0
+      - uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: .tmp/rasterraid-pages/site
 
